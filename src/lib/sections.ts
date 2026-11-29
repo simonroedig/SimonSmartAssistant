@@ -51,12 +51,19 @@ export const SECTION_PRESETS: SectionPreset[] = [
     markers: ["txt:Stories", "txt:Storys"],
     action: "home",
   },
-  { package: "com.snapchat.android", label: "Snapchat", name: "Spotlight", markers: ["id:spotlight_container"], action: "home" },
+  // A creator's public profile (one swipe on from Spotlight, or from a Discover story) too.
+  {
+    package: "com.snapchat.android",
+    label: "Snapchat",
+    name: "Spotlight",
+    markers: ["id:spotlight_container", "id:upp-subscriber-count"],
+    action: "home",
+  },
   {
     package: "com.snapchat.android",
     label: "Snapchat",
     name: "Discover",
-    markers: ["txt:Discover", "txt:Entdecken", "id:df_large_story"],
+    markers: ["txt:Discover", "id:df_large_story", "id:upp-subscriber-count"],
     action: "home",
   },
 ];

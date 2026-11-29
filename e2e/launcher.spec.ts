@@ -365,7 +365,7 @@ test("launcher: blocked sections – switched on from the built-in ones, how, an
   await expect(row("YouTube · Shorts")).not.toContainText("Off");
   await expect
     .poll(async () => (await onPhone()).find((s) => s.name === "Spotlight"))
-    .toMatchObject({ package: "com.snapchat.android", markers: ["id:spotlight_container"], action: "home" });
+    .toMatchObject({ package: "com.snapchat.android", markers: ["id:spotlight_container", "id:upp-subscriber-count"], action: "home" });
   expect((await onPhone()).find((s) => s.name === "Shorts")?.markers.length).toBeGreaterThan(0);
 
   // How: going back, or closing.
