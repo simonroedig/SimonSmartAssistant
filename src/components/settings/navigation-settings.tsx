@@ -9,6 +9,7 @@ import {
   type NavigationPreferences,
   type NavStyle,
   type PhoneHome,
+  type PhoneLayout,
   phoneTabs,
   railItems,
   type SectionId,
@@ -134,7 +135,21 @@ export function NavigationSection() {
             ]}
           />
         </div>
-        <StyleChoice label="Phone menu bar" value={nav.phoneStyle} onChange={(phoneStyle) => set({ phoneStyle })} />
+        <div className="flex flex-wrap gap-2">
+          <StyleChoice label="Phone menu bar" value={nav.phoneStyle} onChange={(phoneStyle) => set({ phoneStyle })} />
+          {/* Media, Mind, Weather and Settings: on a second page, or small at both ends. */}
+          <Segmented
+            size="sm"
+            className="self-start"
+            label="Phone menu bar layout"
+            value={nav.phoneLayout}
+            onChange={(phoneLayout: PhoneLayout) => set({ phoneLayout })}
+            options={[
+              { value: "pages", label: "Two pages" },
+              { value: "all", label: "All at once" },
+            ]}
+          />
+        </div>
         <SwapPicker
           label="Phone tab bar"
           items={phoneTabs(nav)}

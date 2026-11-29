@@ -11,6 +11,11 @@ export type SectionId = "planner" | "shopping" | "backlog" | "notes" | "weather"
 export type PhoneHome = "middle" | "left";
 /** Floating cards with a margin, or attached to the screen edges. */
 export type NavStyle = "floating" | "attached";
+/**
+ * The phone's tab bar: two pages (the second swiped to), or all at once – the
+ * second page's four as small pairs at both ends, without names.
+ */
+export type PhoneLayout = "pages" | "all";
 
 export type NavigationPreferences = {
   /** The four sections of the tab bar, left to right (Home sits between or before them). */
@@ -20,12 +25,15 @@ export type NavigationPreferences = {
   rail: SectionId[];
   /** Phone tab bar: floating or attached – independent of the side rail's. */
   phoneStyle: NavStyle;
+  phoneLayout: PhoneLayout;
   /** Side rail of PC and wall display. */
   railStyle: NavStyle;
 };
 
 /** The second page of the phone's tab bar (swiped to). */
 export const PHONE_MORE: ("media" | "mind" | "weather" | "settings")[] = ["media", "mind", "weather", "settings"];
+/** All at once: the same four as pairs – left end, right end (top to bottom). */
+export const PHONE_PAIRS = [PHONE_MORE.slice(0, 2), PHONE_MORE.slice(2)];
 
 export const RAIL_SECTIONS: SectionId[] = ["planner", "shopping", "backlog", "notes", "weather", "media", "mind"];
 /** Sections added later, oldest first: a saved rail order without them gets them at its end. */
@@ -38,6 +46,7 @@ export const DEFAULT_NAVIGATION: NavigationPreferences = {
   phoneHome: "middle",
   rail: ["planner", "shopping", "backlog", "notes", "weather", "media", "mind"],
   phoneStyle: "floating",
+  phoneLayout: "pages",
   railStyle: "floating",
 };
 
@@ -58,6 +67,7 @@ export function parseNavigation(value: unknown): NavigationPreferences {
     rail: orderOf(nav.rail, RAIL_SECTIONS) ?? withNewSections(nav.rail) ?? DEFAULT_NAVIGATION.rail,
     // (Earlier one shared `style` for both.)
     phoneStyle: navStyle(nav.phoneStyle ?? nav.style),
+    phoneLayout: nav.phoneLayout === "all" ? "all" : "pages",
     railStyle: navStyle(nav.railStyle ?? nav.style),
   };
 }

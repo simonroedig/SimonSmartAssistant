@@ -57,9 +57,15 @@ describe("navigation order", () => {
       "media",
       "mind",
     ]);
-    expect(
-      parseNavigation({ rail: ["media", "notes", "planner", "shopping", "backlog", "weather"] }).rail,
-    ).toEqual(["media", "notes", "planner", "shopping", "backlog", "weather", "mind"]);
+    expect(parseNavigation({ rail: ["media", "notes", "planner", "shopping", "backlog", "weather"] }).rail).toEqual([
+      "media",
+      "notes",
+      "planner",
+      "shopping",
+      "backlog",
+      "weather",
+      "mind",
+    ]);
   });
 
   it("floats the menus unless attached – phone and rail each on their own", () => {
@@ -71,6 +77,12 @@ describe("navigation order", () => {
     expect(parseNavigation({ phoneStyle: "glued" }).phoneStyle).toBe("floating");
     // The earlier shared setting carries over to both.
     expect(parseNavigation({ style: "attached" })).toMatchObject({ phoneStyle: "attached", railStyle: "attached" });
+  });
+
+  it("shows the tab bar in two pages unless all at once", () => {
+    expect(parseNavigation({}).phoneLayout).toBe("pages");
+    expect(parseNavigation({ phoneLayout: "all" }).phoneLayout).toBe("all");
+    expect(parseNavigation({ phoneLayout: "grid" }).phoneLayout).toBe("pages");
   });
 
   it("reads the cookie, encoded or not", () => {

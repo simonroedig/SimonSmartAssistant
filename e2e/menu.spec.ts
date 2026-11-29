@@ -139,6 +139,40 @@ test("menu: the phone's tab bar swipes to Media, Weather and Settings; Home has 
     .toBeLessThan(50);
 });
 
+test("menu: all at once – Media, Mind, Weather and Settings small at both ends, nothing to swipe", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openSettings(page);
+  const bar = page.locator("[data-tabbar]");
+  const twoPages = (await bar.boundingBox())!.height;
+  const layout = page.getByRole("radiogroup", { name: "Phone menu bar layout" });
+  await saved(page, () => layout.getByRole("radio", { name: "All at once" }).click());
+  try {
+    await expect(bar).toHaveAttribute("data-layout", "all");
+    await expect(bar.locator("[data-tab-pages]")).toHaveCount(0);
+    // All nine in view, the bar no higher than with two pages.
+    for (const name of ["Media", "Mind", "Shopping", "Backlog", "Home", "Planner", "Notes", "Weather", "Settings"]) {
+      const b = (await bar.getByRole("link", { name, exact: true }).boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(390);
+    }
+    expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(twoPages + 1);
+    // A small one: highlighted itself, the big ones' highlight hidden.
+    await bar.getByRole("link", { name: "Mind", exact: true }).click();
+    await expect(page).toHaveURL(/\/mind$/);
+    const mind = bar.getByRole("link", { name: "Mind", exact: true });
+    await expect(mind).toHaveAttribute("aria-current", "page");
+    await expect(mind).toHaveClass(/ui-pill/);
+    await bar.getByRole("link", { name: "Planner", exact: true }).click();
+    await expect(page).toHaveURL(/\/planner$/);
+    await expect(mind).not.toHaveClass(/ui-pill/);
+  } finally {
+    await openSettings(page);
+    await saved(page, () => layout.getByRole("radio", { name: "Two pages" }).click());
+  }
+});
+
 test("menu: with the second page, a scroll that starts on the tab bar still scrolls the page", async ({ browser }) => {
   const context = await browser.newContext({
     storageState: "e2e/.auth/user.json",

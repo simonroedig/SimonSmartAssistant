@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, Fragment, useContext, useEffect, useRef, useState } from "react";
 import { LayoutGrid } from "lucide-react";
 import { LauncherSync } from "@/components/launcher/launcher-sync";
 import { useSyncStatus } from "@/components/providers/realtime-provider";
@@ -12,6 +12,8 @@ import {
   NAVIGATION_COOKIE,
   type NavigationPreferences,
   PHONE_MORE,
+  PHONE_PAIRS,
+  type PhoneLayout,
   phoneTabs,
   railItems,
   type SectionId,
@@ -30,7 +32,18 @@ export function useNavigationPreferences(): NavigationPreferences {
   return useContext(NavigationContext);
 }
 
-const MORE_ITEMS: NavItem[] = PHONE_MORE.map((id) => (id === "settings" ? SETTINGS_ITEM : SECTION_ITEMS[id]));
+const moreItem = (id: (typeof PHONE_MORE)[number]) => (id === "settings" ? SETTINGS_ITEM : SECTION_ITEMS[id]);
+const MORE_ITEMS: NavItem[] = PHONE_MORE.map(moreItem);
+const PAIR_ITEMS: NavItem[][] = PHONE_PAIRS.map((pair) => pair.map(moreItem));
+
+/**
+ * The corners of a small one's highlight: towards the bar's edge as round as the big ones'
+ * (so they run alike with the bar), towards the middle less. Left pair, right pair – top, bottom.
+ */
+const PAIR_CORNERS = [
+  ["rounded-[var(--pill-radius)_0.5rem_0.5rem_0.5rem]", "rounded-[0.5rem_0.5rem_0.5rem_var(--pill-radius)]"],
+  ["rounded-[0.5rem_var(--pill-radius)_0.5rem_0.5rem]", "rounded-[0.5rem_0.5rem_var(--pill-radius)_0.5rem]"],
+];
 
 function SyncDot() {
   const status = useSyncStatus();
@@ -292,15 +305,45 @@ function TabLink({
   );
 }
 
+/** All at once: one of the small ones at the bar's ends – an icon only, its name for screen readers. */
+function PairLink({ item, active, onNavigate, corners }: LinkProps & { corners: string }) {
+  const tone = TONE_STYLES[item.tone];
+  const hint = useNavHint(item.href);
+  return (
+    <AppLink
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      aria-label={item.label}
+      aria-description={navHintText(hint)}
+      title={item.label}
+      onClick={() => onNavigate(item.href)}
+      className={cn(
+        "relative grid flex-1 place-items-center transition-colors active:scale-95",
+        corners,
+        active && cn("ui-pill", tone.soft),
+      )}
+    >
+      <NavIcon
+        item={item}
+        hint={hint}
+        className={cn("relative size-[1.1rem]", tone.text, !active && "opacity-80")}
+        strokeWidth={active ? 2.2 : 1.9}
+      />
+    </AppLink>
+  );
+}
+
 function BottomNav({
   order,
   attached,
+  layout,
   isCurrent,
   onNavigate,
   home,
 }: {
   order: (SectionId | "home")[];
   attached: boolean;
+  layout: PhoneLayout;
   isCurrent: (href: string) => boolean;
   onNavigate: (href: string) => void;
   home: { item: NavItem; target: string };
@@ -317,22 +360,31 @@ function BottomNav({
     if (Math.abs(el.scrollLeft - target) > 2) el.scrollTo({ left: target, behavior: "instant" });
   }, [onMorePage]);
 
-  const tabs = (list: NavItem[]) => (
-    <div className="relative flex w-1/2 shrink-0 snap-start">
-      {list.map((item) =>
-        item.href === "/" ? (
-          <TabLink
-            key={item.href}
-            item={home.item}
-            target={home.target}
-            active={isCurrent(item.href)}
-            onNavigate={onNavigate}
-            anchor
-          />
-        ) : (
-          <TabLink key={item.href} item={item} active={isCurrent(item.href)} onNavigate={onNavigate} />
-        ),
-      )}
+  const links = (list: NavItem[]) =>
+    list.map((item) =>
+      item.href === "/" ? (
+        <TabLink
+          key={item.href}
+          item={home.item}
+          target={home.target}
+          active={isCurrent(item.href)}
+          onNavigate={onNavigate}
+          anchor
+        />
+      ) : (
+        <TabLink key={item.href} item={item} active={isCurrent(item.href)} onNavigate={onNavigate} />
+      ),
+    );
+  const tabs = (list: NavItem[]) => <div className="relative flex w-1/2 shrink-0 snap-start">{links(list)}</div>;
+
+  const pair = (list: NavItem[], side: number) => (
+    <div className="flex w-10 shrink-0 flex-col">
+      {list.map((item, i) => (
+        <Fragment key={item.href}>
+          {i > 0 && <span aria-hidden="true" className="mx-2.5 h-px shrink-0 bg-line" />}
+          <PairLink item={item} active={isCurrent(item.href)} onNavigate={onNavigate} corners={PAIR_CORNERS[side][i]} />
+        </Fragment>
+      ))}
     </div>
   );
 
@@ -340,6 +392,7 @@ function BottomNav({
     <nav
       aria-label="Main"
       data-tabbar
+      data-layout={layout}
       data-attached={attached ? "" : undefined}
       className={cn(
         "fixed z-40 flex p-1.5 bar md:hidden",
@@ -350,6 +403,36 @@ function BottomNav({
           : "inset-x-4 bottom-[calc(var(--safe-bottom)+0.75rem)] rounded-(--radius-bar) [--pill-radius:max(0.5rem,calc(var(--radius-bar)-0.375rem))]",
       )}
     >
+      {layout === "all" ? (
+        // All at once: the second page's four as small pairs at both ends – nothing to swipe.
+        <>
+          {pair(PAIR_ITEMS[0], 0)}
+          <div className="relative flex flex-1">
+            <SlidingPill index={items.findIndex((item) => isCurrent(item.href))} items={items} axis="x" />
+            {links(items)}
+          </div>
+          {pair(PAIR_ITEMS[1], 1)}
+        </>
+      ) : (
+        <PagedTabs pager={pager} items={items} isCurrent={isCurrent} tabs={tabs} />
+      )}
+    </nav>
+  );
+}
+
+function PagedTabs({
+  pager,
+  items,
+  isCurrent,
+  tabs,
+}: {
+  pager: React.RefObject<HTMLDivElement | null>;
+  items: NavItem[];
+  isCurrent: (href: string) => boolean;
+  tabs: (list: NavItem[]) => React.ReactNode;
+}) {
+  return (
+    <>
       {/* Two pages side by side: swipe the bar for the second (it snaps to either) – no page dots.
           Up and down still go to the page behind (a scroll may start on the bar). */}
       <div
@@ -364,7 +447,7 @@ function BottomNav({
           {tabs(MORE_ITEMS)}
         </div>
       </div>
-    </nav>
+    </>
   );
 }
 
@@ -458,6 +541,7 @@ export function AppShell({
           <BottomNav
             order={phoneTabs(navigation)}
             attached={navigation.phoneStyle === "attached"}
+            layout={navigation.phoneLayout}
             isCurrent={isCurrent}
             onNavigate={onNavigate}
             home={home}
