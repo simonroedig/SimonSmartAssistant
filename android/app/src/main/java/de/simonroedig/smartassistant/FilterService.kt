@@ -206,7 +206,13 @@ class FilterService : AccessibilityService() {
         // Back first, also when closing: going home straight from a playing video would
         // leave it running in the app's mini player (YouTube).
         performGlobalAction(GLOBAL_ACTION_BACK)
-        if (rule.action == "home") main.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, HOME_AFTER_BACK_MS)
+        if (rule.action == "home") {
+            main.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, HOME_AFTER_BACK_MS)
+        } else {
+            // Swiped on quickly (past a blocked page onto the next): one step back may land
+            // on another blocked page that doesn't change by itself – look again.
+            main.postDelayed({ checkSectionsSoon(pkg) }, COOLDOWN_MS)
+        }
         Toast.makeText(this, "${rule.name} is blocked", Toast.LENGTH_SHORT).show()
     }
 
