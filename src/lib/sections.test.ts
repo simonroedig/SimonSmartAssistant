@@ -38,7 +38,7 @@ describe("blocked sections", () => {
     );
     expect(sectionsForPhone([custom, off, spotlight])).toEqual([
       { id: "1", package: "com.example.app", name: "Feed", markers: ["id:feed", "txt:For you"], action: "home" },
-      { id: "3", package: "com.snapchat.android", name: "Spotlight", markers: ["sel:Spotlight"], action: "home" },
+      { id: "3", package: "com.snapchat.android", name: "Spotlight", markers: ["id:spotlight_container"], action: "home" },
     ]);
   });
 

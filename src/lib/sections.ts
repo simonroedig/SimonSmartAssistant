@@ -3,8 +3,8 @@ import type { SectionBlockRow } from "@/data/core";
 /**
  * Blocked sections inside apps – YouTube Shorts, Snapchat's Spotlight. The phone
  * recognises one by its markers, fixed words of the app's own layout: the name of a part
- * of the screen ("id:reel_recycler"), a picked tab ("sel:Spotlight") or a heading
- * ("txt:Discover"). Only these are looked for; nothing else on the screen is kept. Enough
+ * of the screen ("id:reel_recycler"), a heading or other shown text ("txt:Discover") or a
+ * picked tab ("sel:Spotlight"). Only these are looked for; nothing else on the screen is kept. Enough
  * of them on screen (any for up to three, else half): the app closes, or goes back.
  */
 export type SectionAction = "home" | "back";
@@ -41,20 +41,22 @@ export const SECTION_PRESETS: SectionPreset[] = [
     // Closing would leave the short playing in YouTube's mini player; back stays in the app.
     action: "back",
   },
-  // Snapchat's tabs are labelled at the bottom; the picked one is "selected". (German too.)
+  // Snapchat (seen on the phone): the tab bar is on every page and never marks the picked
+  // tab, but the page's heading names it ("Stories") and Spotlight has its own part.
+  // Discover sits on the Stories page below the friends' stories.
   {
     package: "com.snapchat.android",
     label: "Snapchat",
     name: "Stories",
-    markers: ["sel:Stories", "sel:Storys"],
+    markers: ["txt:Stories", "txt:Storys"],
     action: "home",
   },
-  { package: "com.snapchat.android", label: "Snapchat", name: "Spotlight", markers: ["sel:Spotlight"], action: "home" },
+  { package: "com.snapchat.android", label: "Snapchat", name: "Spotlight", markers: ["id:spotlight_container"], action: "home" },
   {
     package: "com.snapchat.android",
     label: "Snapchat",
     name: "Discover",
-    markers: ["txt:Discover", "txt:Entdecken"],
+    markers: ["txt:Discover", "txt:Entdecken", "id:df_large_story"],
     action: "home",
   },
 ];

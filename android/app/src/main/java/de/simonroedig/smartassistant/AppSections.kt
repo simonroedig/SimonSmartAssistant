@@ -10,8 +10,8 @@ import java.util.ArrayDeque
  * Blocked sections inside apps (YouTube Shorts, Snapchat's Spotlight), set in the
  * dashboard's settings. A section is recognised by markers, fixed words of the app's own
  * layout: the name of a part of the screen ("id:reel_recycler"), a picked tab
- * ("sel:Spotlight": that label, and it or a parent is selected) or a heading
- * ("txt:Discover"). Only these are looked for; nothing else on the screen is kept.
+ * ("sel:Spotlight": that label, and it or a parent is selected) or a heading or other shown
+ * text ("txt:Discover", not a description). Only these are looked for; nothing else on the screen is kept.
  */
 object AppSections {
     class Rule(val id: String, val pkg: String, val name: String, val markers: Set<String>, val action: String) {
@@ -80,18 +80,20 @@ object AppSections {
             if (!node.isVisibleToUser) continue
             node.viewIdResourceName?.substringAfter(":id/")?.let { if (it in ids) found.add("id:$it") }
             if (texts.isNotEmpty() || tabs.isNotEmpty()) {
-                // Compared with the markers only, never kept.
+                // Compared with the markers only, never kept. Headings are shown text; a
+                // description also names icons that are always there (Snapchat's tab bar).
+                label(node.text)?.let { texts[it]?.let(found::add) }
                 for (value in listOf(node.text, node.contentDescription)) {
-                    val label = value?.toString()?.trim()?.lowercase() ?: continue
-                    if (label.isEmpty() || label.length > 60) continue
-                    texts[label]?.let(found::add)
-                    tabs[label]?.let { if (selected(node)) found.add(it) }
+                    label(value)?.let { tabs[it]?.let { m -> if (selected(node)) found.add(m) } }
                 }
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
         }
         return rules.firstOrNull { rule -> rule.markers.count { it in found } >= rule.needed }
     }
+
+    private fun label(value: CharSequence?): String? =
+        value?.toString()?.trim()?.lowercase()?.takeIf { it.isNotEmpty() && it.length <= 60 }
 
     /** The node or one of its nearest parents is selected (a tab's label sits inside it). */
     private fun selected(node: AccessibilityNodeInfo): Boolean {
