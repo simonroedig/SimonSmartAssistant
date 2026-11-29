@@ -42,13 +42,15 @@ export const SECTION_PRESETS: SectionPreset[] = [
     action: "back",
   },
   // Snapchat (seen on the phone): the tab bar is on every page and never marks the picked
-  // tab, but the page's heading names it ("Stories") and Spotlight has its own part.
+  // tab, but the Stories page has its friends' story cards and Discover tiles, and
+  // Spotlight its own part.
   // Discover sits on the Stories page below the friends' stories.
   {
     package: "com.snapchat.android",
     label: "Snapchat",
     name: "Stories",
-    markers: ["txt:Stories", "txt:Storys"],
+    // Not the word "Stories": the chat page shows it too.
+    markers: ["id:friend_card_frame", "id:df_large_story", "txt:Discover"],
     action: "home",
   },
   // A creator's public profile (one swipe on from Spotlight, or from a Discover story) too.
