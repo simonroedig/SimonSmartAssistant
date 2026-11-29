@@ -45,7 +45,7 @@ class Bridge(
                         .put("version", BuildConfig.VERSION_CODE)
                         .put("versionName", BuildConfig.VERSION_NAME)
                         // What this version can do beyond the basics (older ones don't say).
-                        .put("features", JSONArray(listOf("recent", "appfilter", "applimits"))),
+                        .put("features", JSONArray(listOf("recent", "appfilter", "applimits", "sections"))),
                 )
             "apps" -> background.execute {
                 val list = runCatching { apps.list() }.getOrNull()
@@ -70,6 +70,30 @@ class Bridge(
             "setAppLimits" -> {
                 AppLimits.set(activity, request.optJSONArray("limits") ?: JSONArray())
                 FilterService.instance?.limitsChanged()
+                reply(id, JSONObject().put("ok", true))
+            }
+            "setSectionBlocks" -> {
+                AppSections.set(activity, request.optJSONArray("sections") ?: JSONArray())
+                FilterService.instance?.sectionsChanged()
+                reply(id, JSONObject().put("ok", true))
+            }
+            "teachSection" -> {
+                val service = FilterService.instance
+                val pkg = request.optString("package")
+                val launch = activity.packageManager.getLaunchIntentForPackage(pkg)
+                if (service == null || launch == null) {
+                    reply(id, JSONObject().put("ok", false))
+                } else {
+                    AppSections.startTeaching(activity, pkg)
+                    service.teachingChanged()
+                    reply(id, JSONObject().put("ok", true))
+                    activity.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            "teachResult" -> reply(id, AppSections.result(activity))
+            "teachClear" -> {
+                AppSections.clearTeaching(activity)
+                FilterService.instance?.teachingChanged()
                 reply(id, JSONObject().put("ok", true))
             }
             "filterSettings" -> {

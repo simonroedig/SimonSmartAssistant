@@ -22,6 +22,7 @@ export const BACKUP_TABLES = [
   "mind_items",
   "blocked_apps",
   "app_limits",
+  "section_blocks",
   "briefing_settings",
   "briefings",
 ] as const satisfies readonly (keyof Database["public"]["Tables"])[];

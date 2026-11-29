@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { appsIsBelow, homeIsBelow } from "@/components/shell/app-link";
 import { useAppLimits } from "@/data/app-limits";
+import { useSectionBlocks } from "@/data/sections";
 import { useBlockApp, useBlockedApps } from "@/data/blocked-apps";
 import { newId } from "@/data/core";
 import { limitsForPhone, readLimit } from "@/lib/app-limits";
+import { readSection, sectionsForPhone } from "@/lib/sections";
 import {
   connectLauncher,
   getHomeView,
@@ -91,10 +93,22 @@ function useSyncAppLimits(isLauncher: boolean) {
   }, [supported, data]);
 }
 
+/** And the blocked sections inside apps. */
+function useSyncSectionBlocks(isLauncher: boolean) {
+  const { features } = useLauncherState();
+  const supported = isLauncher && features.includes("sections");
+  const { data } = useSectionBlocks(supported);
+  useEffect(() => {
+    if (!supported || !data) return;
+    void launcher.setSectionBlocks(sectionsForPhone(data.map(readSection)));
+  }, [supported, data]);
+}
+
 export function LauncherSync() {
   const isLauncher = useIsLauncher();
   useSyncBlockedApps(isLauncher);
   useSyncAppLimits(isLauncher);
+  useSyncSectionBlocks(isLauncher);
   const router = useRouter();
   const pathname = usePathname();
   const path = useRef(pathname);

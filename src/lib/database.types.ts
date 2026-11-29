@@ -423,6 +423,46 @@ export type Database = {
           },
         ];
       };
+      section_blocks: {
+        Row: {
+          action: string;
+          created_at: string;
+          enabled: boolean;
+          id: string;
+          label: string;
+          markers: NonNullable<Json>;
+          name: string;
+          package: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action?: string;
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          label?: string;
+          markers: NonNullable<Json>;
+          name: string;
+          package: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          label?: string;
+          markers?: NonNullable<Json>;
+          name?: string;
+          package?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       shopping_history: {
         Row: {
           last_used_at: string;

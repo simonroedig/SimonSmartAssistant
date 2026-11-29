@@ -22,6 +22,7 @@ const TABLE_KEYS: Record<SyncedTable, readonly unknown[][]> = {
   // Unblocking happens in the Supabase dashboard; the launcher follows right away.
   blocked_apps: [[...queryKeys.blockedApps]],
   app_limits: [[...queryKeys.appLimits]],
+  section_blocks: [[...queryKeys.sectionBlocks]],
   note_categories: [[...queryKeys.noteCategories], [...queryKeys.notes]],
   media_titles: [[...queryKeys.media]],
   mind_items: [[...queryKeys.mind]],

@@ -16,12 +16,15 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 
 /**
- * The app filter and the time limits. It reads only which app is in front (never
- * anything inside it), decides on the device, and sends nothing anywhere.
+ * The app filter, the time limits and the blocked sections. It reads which app is in
+ * front, and – only for apps with a blocked section – the names of the screen's parts
+ * (never what's on it). It decides on the device and sends nothing anywhere.
  *
  * - Blocked apps: coming to the front sends the phone back to the home screen.
  * - Time limits: while one of a limit's apps is in front (screen on and unlocked), its
  *   time adds up; at each step's minute comes a warning, a wait or a close ([AppLimits]).
+ * - Blocked sections: a screen with enough of a section's markers closes the app or goes
+ *   back ([AppSections]); teaching shows a bar to mark screens.
  *
  * It needs the accessibility permission, granted by hand (as with usage access,
  * "Restricted settings" must be allowed first on Android 13+). A launcher can't
@@ -31,6 +34,9 @@ class FilterService : AccessibilityService() {
     private var lastBlockedAt = 0L
     private val main = Handler(Looper.getMainLooper())
     private lateinit var overlay: LimitOverlay
+    private lateinit var teachBar: TeachBar
+    private var sectionCheckPending = false
+    private var lastSectionAt = 0L
 
     /** The app in front (keyboards, the status bar and our own popup don't count). */
     private var current: String? = null
@@ -69,7 +75,9 @@ class FilterService : AccessibilityService() {
         instance = this
         AppFilter.ensureLoaded(this)
         AppLimits.ensureLoaded(this)
+        AppSections.ensureLoaded(this)
         overlay = LimitOverlay(this)
+        teachBar = TeachBar(this)
         ContextCompat.registerReceiver(
             this,
             screen,
@@ -87,13 +95,20 @@ class FilterService : AccessibilityService() {
         main.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screen) }
         if (::overlay.isInitialized) overlay.hide()
+        if (::teachBar.isInitialized) teachBar.hide()
         AppLimits.save(this)
         super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        event ?: return
         val pkg = event.packageName?.toString() ?: return
+        // Screens changing inside an app: only looked at for apps with a blocked section.
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (pkg in AppSections.packages && pkg == current) checkSectionsSoon()
+            return
+        }
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (pkg == packageName) {
             // Our own popup isn't an app coming to the front; the launcher itself is.
             if (event.className?.toString() == LauncherActivity::class.java.name) foreground(pkg)
@@ -109,6 +124,7 @@ class FilterService : AccessibilityService() {
             return
         }
         foreground(pkg)
+        if (pkg in AppSections.packages) checkSectionsSoon()
     }
 
     override fun onInterrupt() {}
@@ -124,6 +140,8 @@ class FilterService : AccessibilityService() {
 
     private fun foreground(pkg: String) {
         if (pkg == current) return
+        // The teaching bar shows only over the app being taught.
+        if (AppSections.teaching == pkg) showTeachBar() else teachBar.hide()
         step()
         val now = System.currentTimeMillis()
         val before = current
@@ -135,6 +153,69 @@ class FilterService : AccessibilityService() {
         if (shownFor != null && AppLimits.forPackage(pkg).none { it.id == shownFor }) overlay.hide()
         enter(pkg)
         AppLimits.save(this)
+    }
+
+    // --- Blocked sections ----------------------------------------------------
+
+    /** At most a few times a second: an app's screen changes all the time while it's used. */
+    private fun checkSectionsSoon() {
+        if (sectionCheckPending) return
+        sectionCheckPending = true
+        main.postDelayed({
+            sectionCheckPending = false
+            checkSections()
+        }, SECTION_CHECK_MS)
+    }
+
+    private fun checkSections() {
+        val pkg = current ?: return
+        if (AppSections.teaching == pkg) return
+        val rules = AppSections.forPackage(pkg)
+        if (rules.isEmpty()) return
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != pkg) return
+        val features = AppSections.features(root)
+        val rule = rules.firstOrNull { r -> r.markers.count { it in features } >= r.needed } ?: return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastSectionAt < COOLDOWN_MS) return
+        lastSectionAt = now
+        performGlobalAction(if (rule.action == "back") GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)
+        Toast.makeText(this, "${rule.name} is blocked", Toast.LENGTH_SHORT).show()
+    }
+
+    /** New sections from the dashboard. */
+    fun sectionsChanged() {
+        if (current in AppSections.packages) checkSectionsSoon()
+    }
+
+    /** Teaching starts: the bar comes up once the app is in front. */
+    fun teachingChanged() {
+        if (AppSections.teaching != null && AppSections.teaching == current) showTeachBar() else teachBar.hide()
+    }
+
+    private fun showTeachBar() {
+        teachBar.show(
+            onFine = { mark(block = false) },
+            onBlock = { mark(block = true) },
+            onDone = {
+                AppSections.finishTeaching(this)
+                teachBar.hide()
+                performGlobalAction(GLOBAL_ACTION_HOME)
+            },
+        )
+    }
+
+    private fun mark(block: Boolean) {
+        val pkg = AppSections.teaching ?: return
+        val root = rootInActiveWindow
+        if (root == null || root.packageName?.toString() != pkg) {
+            Toast.makeText(this, "Open a screen of the app first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val features = AppSections.features(root)
+        if (block) AppSections.markBlock(features) else AppSections.markFine(features)
+        teachBar.update()
+        Toast.makeText(this, if (block) "Marked to block" else "Marked as fine", Toast.LENGTH_SHORT).show()
     }
 
     /** Into one of the limited apps (or back to it): new visit? closed? still waiting? */
@@ -277,6 +358,7 @@ class FilterService : AccessibilityService() {
         private const val COOLDOWN_MS = 1200L
         private const val TICK_MS = 1000L
         private const val SAVE_MS = 15_000L
+        private const val SECTION_CHECK_MS = 300L
 
         /** The running service (null while it's off), for the launcher to tell it things. */
         var instance: FilterService? = null

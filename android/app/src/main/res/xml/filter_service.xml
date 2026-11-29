@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app filter only reacts to which app comes to the front (window state).
-     It does not read window content; it never inspects anything inside an app. -->
+<!-- The app filter, time limits and blocked sections react to which app comes to the
+     front (window state). Window content is only looked at for apps with a blocked
+     section, and then only the names of the screen's parts and of the picked tab –
+     never what's on the screen. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagDefault"
-    android:canRetrieveWindowContent="false"
+    android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
     android:notificationTimeout="100"
     android:description="@string/filter_description" />

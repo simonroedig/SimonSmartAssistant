@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { PhoneLimit } from "./app-limits";
+import type { PhoneSection } from "./sections";
 
 /**
  * The Android launcher app shows this dashboard and injects `window.SmartLauncher`
@@ -230,6 +231,17 @@ export const launcher = {
   setBlockedApps: (packages: string[]) => request("setBlockedApps", { packages }),
   /** Hands the time limits (from the account) to the phone, which counts and enforces them. */
   setAppLimits: (limits: PhoneLimit[]) => request("setAppLimits", { limits }),
+  /** Hands the blocked sections to the phone, which recognises and enforces them. */
+  setSectionBlocks: (sections: PhoneSection[]) => request("setSectionBlocks", { sections }),
+  /**
+   * Teaching a section: the phone opens the app with a small bar to mark screens as fine
+   * or to block. Answers `{ok:false}` while the accessibility service is off.
+   */
+  teachSection: (pkg: string) => request("teachSection", { package: pkg }),
+  /** What teaching found: `{state: "none"|"teaching"|"done", package, markers, block, fine}`. */
+  teachResult: () => request("teachResult"),
+  /** Ends teaching and forgets its result. */
+  teachClear: () => request("teachClear"),
 };
 
 /** The newest launcher version published on this server (by the Android workflow). */

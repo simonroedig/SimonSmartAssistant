@@ -34,6 +34,7 @@ const TABLES = [
   "birthdays",
   "blocked_apps",
   "app_limits",
+  "section_blocks",
   "note_categories",
   "media_titles",
   "mind_items",
@@ -428,6 +429,42 @@ describe("database security", () => {
     }
 
     const { error: deleteError } = await alice.client.from("app_limits").delete().eq("id", row!.id);
+    expect(deleteError).toBeNull();
+  });
+
+  it("keeps blocked sections private and only stores markers, never screen content", async () => {
+    const good = { package: "com.example.feed", name: "Reels", markers: ["id:reel_feed", "sel:Reels"] };
+    const { data: row, error } = await alice.client.from("section_blocks").insert(good).select().single();
+    expect(error).toBeNull();
+    expect(row!.user_id).toBe(alice.userId);
+    expect(row!.action).toBe("home");
+
+    const { data: seenByBob } = await bob.client.from("section_blocks").select("*").eq("id", row!.id);
+    expect(seenByBob).toEqual([]);
+    const { data: changedByBob } = await bob.client
+      .from("section_blocks")
+      .update({ enabled: false })
+      .eq("id", row!.id)
+      .select();
+    expect(changedByBob).toEqual([]);
+    const { error: spoofError } = await bob.client.from("section_blocks").insert({ ...good, user_id: alice.userId });
+    expect(spoofError?.code).toBe("42501");
+
+    for (const bad of [
+      { ...good, markers: [] },
+      { ...good, markers: ["Hello from a chat"] },
+      { ...good, markers: ["sel:two\nlines"] },
+      { ...good, markers: [`id:${"x".repeat(200)}`] },
+      { ...good, markers: [42] },
+      { ...good, package: "not a package" },
+      { ...good, name: "" },
+      { ...good, action: "explode" },
+    ]) {
+      const { error: invalid } = await alice.client.from("section_blocks").insert(bad as never); // (deliberately malformed)
+      expect(invalid?.code, JSON.stringify(bad)).toBe("23514");
+    }
+
+    const { error: deleteError } = await alice.client.from("section_blocks").delete().eq("id", row!.id);
     expect(deleteError).toBeNull();
   });
 
