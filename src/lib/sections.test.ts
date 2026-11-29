@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { SectionBlockRow } from "@/data/core";
-import { cleanMarkers, markersNeeded, readSection, sectionsForPhone } from "./sections";
+import { markersNeeded, presetOf, readSection, SECTION_PRESETS, sectionsForPhone } from "./sections";
 
 const row = (patch: Partial<SectionBlockRow>): SectionBlockRow => ({
   id: "1",
   user_id: "u",
-  package: "com.snapchat.android",
-  label: "Snapchat",
-  name: "Spotlight",
-  markers: ["id:spotlight_feed", "sel:Spotlight"],
+  package: "com.example.app",
+  label: "Example",
+  name: "Feed",
+  markers: ["id:feed", "txt:For you"],
   action: "home",
   enabled: true,
   created_at: "",
@@ -18,8 +18,8 @@ const row = (patch: Partial<SectionBlockRow>): SectionBlockRow => ({
 
 describe("blocked sections", () => {
   it("reads a stored section, leaving odd markers out", () => {
-    const section = readSection(row({ markers: ["id:a", "nope", 3, "sel:Spotlight"], action: "x" }));
-    expect(section.markers).toEqual(["id:a", "sel:Spotlight"]);
+    const section = readSection(row({ markers: ["id:a", "nope", 3, "sel:Spotlight", "txt:Discover"], action: "x" }));
+    expect(section.markers).toEqual(["id:a", "sel:Spotlight", "txt:Discover"]);
     expect(section.action).toBe("home");
   });
 
@@ -30,17 +30,24 @@ describe("blocked sections", () => {
     expect(markersNeeded(9)).toBe(5);
   });
 
-  it("hands the phone only what's on", () => {
-    const on = readSection(row({}));
+  it("hands the phone only what's on – with a preset's current markers", () => {
+    const custom = readSection(row({}));
     const off = readSection(row({ id: "2", enabled: false }));
-    expect(sectionsForPhone([on, off])).toEqual([
-      { id: "1", package: "com.snapchat.android", name: "Spotlight", markers: on.markers, action: "home" },
+    const spotlight = readSection(
+      row({ id: "3", package: "com.snapchat.android", name: "Spotlight", markers: ["sel:Old"] }),
+    );
+    expect(sectionsForPhone([custom, off, spotlight])).toEqual([
+      { id: "1", package: "com.example.app", name: "Feed", markers: ["id:feed", "txt:For you"], action: "home" },
+      { id: "3", package: "com.snapchat.android", name: "Spotlight", markers: ["sel:Spotlight"], action: "home" },
     ]);
   });
 
-  it("cleans learned markers: unique, well-formed, at most 60", () => {
-    expect(cleanMarkers(["id:a", "id:a", "x", null, "sel:B"])).toEqual(["id:a", "sel:B"]);
-    expect(cleanMarkers(Array.from({ length: 80 }, (_, i) => `id:m${i}`))).toHaveLength(60);
-    expect(cleanMarkers("id:a")).toEqual([]);
+  it("has well-formed presets, one per app and name", () => {
+    const keys = SECTION_PRESETS.map((p) => `${p.package}/${p.name}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const preset of SECTION_PRESETS) {
+      expect(preset.markers.every((m) => /^(id|sel|txt):.{1,120}$/.test(m))).toBe(true);
+      expect(presetOf(preset)).toBe(preset);
+    }
   });
 });

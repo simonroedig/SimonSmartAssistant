@@ -77,25 +77,6 @@ class Bridge(
                 FilterService.instance?.sectionsChanged()
                 reply(id, JSONObject().put("ok", true))
             }
-            "teachSection" -> {
-                val service = FilterService.instance
-                val pkg = request.optString("package")
-                val launch = activity.packageManager.getLaunchIntentForPackage(pkg)
-                if (service == null || launch == null) {
-                    reply(id, JSONObject().put("ok", false))
-                } else {
-                    AppSections.startTeaching(activity, pkg)
-                    service.teachingChanged()
-                    reply(id, JSONObject().put("ok", true))
-                    activity.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            }
-            "teachResult" -> reply(id, AppSections.result(activity))
-            "teachClear" -> {
-                AppSections.clearTeaching(activity)
-                FilterService.instance?.teachingChanged()
-                reply(id, JSONObject().put("ok", true))
-            }
             "filterSettings" -> {
                 activity.openAccessibilitySettings()
                 reply(id, JSONObject().put("ok", true))

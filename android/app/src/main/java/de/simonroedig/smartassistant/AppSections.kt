@@ -4,15 +4,14 @@ import android.content.Context
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.content.edit
 import org.json.JSONArray
-import org.json.JSONObject
 import java.util.ArrayDeque
 
 /**
  * Blocked sections inside apps (YouTube Shorts, Snapchat's Spotlight), set in the
- * dashboard's settings. A section is recognised by markers – names of the screen's parts
- * ("id:reel_recycler") or the name of the picked tab ("sel:Spotlight") – never by what's
- * on the screen. Markers are learned here by teaching: the user marks screens of the app
- * as fine or to block, and what only the blocked ones have becomes the markers.
+ * dashboard's settings. A section is recognised by markers, fixed words of the app's own
+ * layout: the name of a part of the screen ("id:reel_recycler"), a picked tab
+ * ("sel:Spotlight": that label, and it or a parent is selected) or a heading
+ * ("txt:Discover"). Only these are looked for; nothing else on the screen is kept.
  */
 object AppSections {
     class Rule(val id: String, val pkg: String, val name: String, val markers: Set<String>, val action: String) {
@@ -22,9 +21,7 @@ object AppSections {
 
     private const val PREFS = "launcher"
     private const val CONFIG_KEY = "sectionBlocks"
-    private const val RESULT_KEY = "teachResult"
-    private const val MAX_NODES = 2000
-    private val ID_NAME = Regex("^[A-Za-z0-9_.]{1,120}$")
+    private const val MAX_NODES = 2500
 
     var rules: List<Rule> = emptyList()
         private set
@@ -60,11 +57,19 @@ object AppSections {
 
     fun forPackage(pkg: String): List<Rule> = rules.filter { it.pkg == pkg }
 
-    /**
-     * The markers on a screen: the names of its visible parts, and the name of each picked
-     * tab. Text and descriptions of anything else are never read.
-     */
-    fun features(root: AccessibilityNodeInfo): Set<String> {
+    /** The first rule with enough of its markers on this screen, or null. */
+    fun match(root: AccessibilityNodeInfo, rules: List<Rule>): Rule? {
+        val ids = HashSet<String>()
+        val texts = HashMap<String, String>()
+        val tabs = HashMap<String, String>()
+        for (marker in rules.flatMap { it.markers }) {
+            val value = marker.substringAfter(':')
+            when (marker.substringBefore(':')) {
+                "id" -> ids.add(value)
+                "txt" -> texts[value.lowercase()] = marker
+                "sel" -> tabs[value.lowercase()] = marker
+            }
+        }
         val found = HashSet<String>()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
@@ -72,87 +77,30 @@ object AppSections {
         while (queue.isNotEmpty() && seen < MAX_NODES) {
             val node = queue.removeFirst()
             seen++
-            if (node.isVisibleToUser) {
-                node.viewIdResourceName
-                    ?.substringAfter(":id/")
-                    ?.takeIf { ID_NAME.matches(it) }
-                    ?.let { found.add("id:$it") }
-                if (node.isSelected) {
-                    val name = (node.contentDescription ?: node.text)?.toString()?.trim()
-                    if (name != null && name.length in 1..40 && '\n' !in name) found.add("sel:$name")
+            if (!node.isVisibleToUser) continue
+            node.viewIdResourceName?.substringAfter(":id/")?.let { if (it in ids) found.add("id:$it") }
+            if (texts.isNotEmpty() || tabs.isNotEmpty()) {
+                // Compared with the markers only, never kept.
+                val label = (node.text ?: node.contentDescription)?.toString()?.trim()?.lowercase()
+                if (label != null && label.length <= 60) {
+                    texts[label]?.let(found::add)
+                    tabs[label]?.let { if (selected(node)) found.add(it) }
                 }
-                for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
             }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
         }
-        return found
+        return rules.firstOrNull { rule -> rule.markers.count { it in found } >= rule.needed }
     }
 
-    // --- Teaching -----------------------------------------------------------
-
-    /** The app being taught (null: not teaching). */
-    var teaching: String? = null
-        private set
-    private var blockSamples = mutableListOf<Set<String>>()
-    private val fineSamples = HashSet<String>()
-    var fineCount = 0
-        private set
-
-    val blockCount: Int
-        get() = blockSamples.size
-
-    fun startTeaching(context: Context, pkg: String) {
-        teaching = pkg
-        blockSamples = mutableListOf()
-        fineSamples.clear()
-        fineCount = 0
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { remove(RESULT_KEY) }
-    }
-
-    fun markFine(features: Set<String>) {
-        fineSamples.addAll(features)
-        fineCount++
-    }
-
-    fun markBlock(features: Set<String>) {
-        blockSamples.add(features)
-    }
-
-    /**
-     * What every blocked screen had and no fine one did – the picked tab's name first,
-     * at most 60.
-     */
-    fun finishTeaching(context: Context) {
-        val pkg = teaching ?: return
-        val common = blockSamples.reduceOrNull { a, b -> a intersect b } ?: emptySet()
-        val markers =
-            (common - fineSamples)
-                .sortedWith(compareBy<String>({ !it.startsWith("sel:") }, { it }))
-                .take(60)
-        val result =
-            JSONObject()
-                .put("state", "done")
-                .put("package", pkg)
-                .put("markers", JSONArray(markers))
-                .put("block", blockSamples.size)
-                .put("fine", fineCount)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(RESULT_KEY, result.toString()) }
-        teaching = null
-    }
-
-    fun result(context: Context): JSONObject {
-        teaching?.let {
-            return JSONObject()
-                .put("state", "teaching")
-                .put("package", it)
-                .put("block", blockSamples.size)
-                .put("fine", fineCount)
+    /** The node or one of its nearest parents is selected (a tab's label sits inside it). */
+    private fun selected(node: AccessibilityNodeInfo): Boolean {
+        var current: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (current != null && depth < 4) {
+            if (current.isSelected) return true
+            current = current.parent
+            depth++
         }
-        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(RESULT_KEY, null)
-        return saved?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject().put("state", "none")
-    }
-
-    fun clearTeaching(context: Context) {
-        teaching = null
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { remove(RESULT_KEY) }
+        return false
     }
 }

@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Smart Assistant</string>
     <string name="filter_label">Smart Assistant app filter</string>
-    <string name="filter_description">Blocks the apps you choose, keeps your time limits and blocked sections (like YouTube Shorts): a blocked app or section sends you back, and time in limited apps is counted for their warnings and breaks. It checks which app is in front; only in apps with a blocked section it looks at the names of the screen\'s parts – never at what\'s on the screen. Nothing is sent anywhere.</string>
+    <string name="filter_description">Blocks the apps you choose, keeps your time limits and blocked sections (like YouTube Shorts): a blocked app or section sends you back, and time in limited apps is counted for their warnings and breaks. It checks which app is in front; only in apps with a blocked section it looks for that section\'s few fixed words of the app\'s layout (like the picked tab) – nothing else on the screen is kept. Nothing is sent anywhere.</string>
 </resources>

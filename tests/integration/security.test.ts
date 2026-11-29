@@ -433,7 +433,7 @@ describe("database security", () => {
   });
 
   it("keeps blocked sections private and only stores markers, never screen content", async () => {
-    const good = { package: "com.example.feed", name: "Reels", markers: ["id:reel_feed", "sel:Reels"] };
+    const good = { package: "com.example.feed", name: "Reels", markers: ["id:reel_feed", "sel:Reels", "txt:For you"] };
     const { data: row, error } = await alice.client.from("section_blocks").insert(good).select().single();
     expect(error).toBeNull();
     expect(row!.user_id).toBe(alice.userId);
