@@ -26,7 +26,7 @@ export const SECTION_PRESETS: { package: string; label: string; name: string; ma
     package: "com.google.android.youtube",
     label: "YouTube",
     name: "Shorts",
-    markers: ["id:reel_player_page_container", "id:reel_watch_player"],
+    markers: ["id:reel_player_page_container", "id:reel_recycler", "id:reel_watch_player"],
   },
 ];
 
