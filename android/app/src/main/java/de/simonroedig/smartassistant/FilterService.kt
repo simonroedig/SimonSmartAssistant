@@ -187,9 +187,10 @@ class FilterService : AccessibilityService() {
         val pkg = current ?: return
         val rules = AppSections.forPackage(pkg)
         if (rules.isEmpty()) return
-        val root = rootInActiveWindow ?: return
-        if (root.packageName?.toString() != pkg) return
-        val rule = AppSections.match(root, rules) ?: return
+        val root = rootInActiveWindow
+        val rule = root?.takeIf { it.packageName?.toString() == pkg }?.let { AppSections.match(it, rules) }
+        if (pkg == ScreenCapture.pkg) ScreenCapture.checked(root?.packageName?.toString(), rule?.name)
+        rule ?: return
         val now = SystemClock.uptimeMillis()
         if (now - lastSectionAt < COOLDOWN_MS) return
         lastSectionAt = now

@@ -19,6 +19,9 @@ object ScreenCapture {
     private val recent = ArrayDeque<String>()
     private var windows = ""
     private var screen = ""
+    private var checks = 0
+    private var checkedIn = ""
+    private var caught = ""
 
     fun start(pkg: String) {
         this.pkg = pkg
@@ -27,6 +30,16 @@ object ScreenCapture {
         recent.clear()
         windows = ""
         screen = ""
+        checks = 0
+        checkedIn = ""
+        caught = ""
+    }
+
+    /** The blocked sections were checked on the app's screen ([window]: whose it was). */
+    fun checked(window: String?, rule: String?) {
+        checks++
+        checkedIn = window ?: "none"
+        if (rule != null) caught = rule
     }
 
     /** Back in the launcher: the report stays as it is. */
@@ -74,6 +87,13 @@ object ScreenCapture {
         out.append("app: ").append(target).append('\n')
         out.append("events: ").append(if (counts.isEmpty()) "none" else counts.entries.joinToString { "${it.key}=${it.value}" }).append('\n')
         recent.forEach { out.append("  ").append(it).append('\n') }
+        val rules = AppSections.forPackage(target)
+        out.append("blocked here: ")
+            .append(if (rules.isEmpty()) "none" else rules.joinToString(" / ") { "${it.name} ${it.markers.joinToString(",")} ${it.action}" })
+            .append('\n')
+        out.append("checks: ").append(checks)
+        if (checks > 0) out.append(" (last on: ").append(checkedIn).append(')')
+        out.append(", caught: ").append(caught.ifEmpty { "nothing" }).append('\n')
         out.append(windows.ifEmpty { "windows: not seen\n" })
         out.append("---\n").append(screen.ifEmpty { "(no screen of the app captured)\n" })
         return out.toString()
