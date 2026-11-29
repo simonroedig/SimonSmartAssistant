@@ -233,6 +233,14 @@ export const launcher = {
   setAppLimits: (limits: PhoneLimit[]) => request("setAppLimits", { limits }),
   /** Hands the blocked sections to the phone, which recognises and enforces them. */
   setSectionBlocks: (sections: PhoneSection[]) => request("setSectionBlocks", { sections }),
+  /**
+   * Opens the app and writes down its screens (the last one is kept) – to fix a blocked
+   * section the phone doesn't catch. `{ok:false}` while the accessibility service is off.
+   */
+  captureScreen: (pkg: string) => request("captureScreen", { package: pkg }),
+  /** The captured screen as text: `{capturing, package, text}`. */
+  capturedScreen: () => request("capturedScreen"),
+  clearCapture: () => request("clearCapture"),
 };
 
 /** The newest launcher version published on this server (by the Android workflow). */

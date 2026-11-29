@@ -30,20 +30,22 @@ async function fakeLauncher(page: Page, extraApps: { id: string; label: string; 
             ? { version: 3, versionName: "1.3", features: ["recent", "appfilter", "applimits", "sections"] }
             : message.type === "appFilter"
               ? { enabled: w.__filterOn === true, blocked: (w.__blocked as string[]) ?? [] }
-              : message.type === "recent"
-                ? w.__usageAllowed
-                  ? { allowed: true, apps: ["com.whatsapp", "de.bank", "com.android.systemui"] }
-                  : { allowed: false, apps: [] }
-                : message.type === "apps"
-                  ? {
-                      apps: [
-                        { id: "w|0", label: "WhatsApp", package: "com.whatsapp", icon: icon("#25d366") },
-                        { id: "f|0", label: "Firefox", package: "org.mozilla.firefox", icon: icon("#ff7139") },
-                        { id: "b|0", label: "Bank", package: "de.bank", icon: icon("#1d4ed8") },
-                        ...extra.map((app) => ({ ...app, icon: icon("#7d4698") })),
-                      ],
-                    }
-                  : { ok: true };
+              : message.type === "capturedScreen"
+                ? { capturing: false, text: w.__captured ?? "" }
+                : message.type === "recent"
+                  ? w.__usageAllowed
+                    ? { allowed: true, apps: ["com.whatsapp", "de.bank", "com.android.systemui"] }
+                    : { allowed: false, apps: [] }
+                  : message.type === "apps"
+                    ? {
+                        apps: [
+                          { id: "w|0", label: "WhatsApp", package: "com.whatsapp", icon: icon("#25d366") },
+                          { id: "f|0", label: "Firefox", package: "org.mozilla.firefox", icon: icon("#ff7139") },
+                          { id: "b|0", label: "Bank", package: "de.bank", icon: icon("#1d4ed8") },
+                          ...extra.map((app) => ({ ...app, icon: icon("#7d4698") })),
+                        ],
+                      }
+                    : { ok: true };
         setTimeout(() => listeners.forEach((l) => l({ data: JSON.stringify({ ...answer, id: message.id }) })), 5);
       },
       addEventListener(_type: string, listener: (event: { data: string }) => void) {
@@ -332,7 +334,11 @@ test("launcher: blocked sections – switched on from the built-in ones, how, an
     { id: "y|0", label: "YouTube", package: "com.google.android.youtube" },
     { id: "s|0", label: "Snapchat", package: "com.snapchat.android" },
   ]);
+  const loaded = page.waitForResponse(
+    (r) => r.url().includes("/rest/v1/section_blocks") && r.request().method() === "GET",
+  );
   await page.goto("/settings");
+  await loaded;
   const section = page.locator("section").filter({ hasText: "Blocked sections" }).last();
   const list = section.getByRole("list", { name: "Blocked sections" });
   const onPhone = async () =>
@@ -356,15 +362,19 @@ test("launcher: blocked sections – switched on from the built-in ones, how, an
   await row("Snapchat · Spotlight").getByRole("switch").click();
   await expect(row("Snapchat · Spotlight")).toContainText("Closes the app");
   await row("YouTube · Shorts").getByRole("switch").click();
-  await expect(row("YouTube · Shorts")).toContainText("Goes back");
+  await expect(row("YouTube · Shorts")).not.toContainText("Off");
   await expect
     .poll(async () => (await onPhone()).find((s) => s.name === "Spotlight"))
     .toMatchObject({ package: "com.snapchat.android", markers: ["sel:Spotlight"], action: "home" });
   expect((await onPhone()).find((s) => s.name === "Shorts")?.markers.length).toBeGreaterThan(0);
 
-  // How: closing instead of going back.
-  await row("YouTube · Shorts").getByRole("button", { name: "YouTube · Shorts" }).click();
+  // How: going back, or closing.
   const sheet = page.getByRole("dialog");
+  await row("YouTube · Shorts").getByRole("button", { name: "YouTube · Shorts" }).click();
+  await sheet.getByRole("radio", { name: "Go back" }).click();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(row("YouTube · Shorts")).toContainText("Goes back");
+  await row("YouTube · Shorts").getByRole("button", { name: "YouTube · Shorts" }).click();
   await sheet.getByRole("radio", { name: "Close the app" }).click();
   await sheet.getByRole("button", { name: "Done" }).click();
   await expect(row("YouTube · Shorts")).toContainText("Closes the app");
@@ -374,6 +384,21 @@ test("launcher: blocked sections – switched on from the built-in ones, how, an
   await row("Snapchat · Spotlight").getByRole("switch").click();
   await row("YouTube · Shorts").getByRole("switch").click();
   await expect.poll(async () => (await onPhone()).length).toBe(0);
+
+  // Not caught: capture the screen in the app, come back, and it's there to copy.
+  await section.getByRole("button", { name: "Capture Snapchat" }).click();
+  await expect
+    .poll(async () =>
+      (await sent(page)).some((m) => m.type === "captureScreen" && m.package === "com.snapchat.android"),
+    )
+    .toBe(true);
+  await page.evaluate(() => {
+    (window as unknown as Record<string, unknown>).__captured = '"Spotlight" id=tab [SELECTED]\n';
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(section.getByLabel("Captured screen")).toContainText('"Spotlight" id=tab [SELECTED]');
+  await section.getByRole("button", { name: "Clear" }).click();
+  await expect(section.getByLabel("Captured screen")).toHaveCount(0);
 });
 
 test("launcher: a newer app version is offered on the home screen", async ({ page }) => {

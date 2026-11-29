@@ -81,8 +81,9 @@ object AppSections {
             node.viewIdResourceName?.substringAfter(":id/")?.let { if (it in ids) found.add("id:$it") }
             if (texts.isNotEmpty() || tabs.isNotEmpty()) {
                 // Compared with the markers only, never kept.
-                val label = (node.text ?: node.contentDescription)?.toString()?.trim()?.lowercase()
-                if (label != null && label.length <= 60) {
+                for (value in listOf(node.text, node.contentDescription)) {
+                    val label = value?.toString()?.trim()?.lowercase() ?: continue
+                    if (label.isEmpty() || label.length > 60) continue
                     texts[label]?.let(found::add)
                     tabs[label]?.let { if (selected(node)) found.add(it) }
                 }
@@ -90,6 +91,55 @@ object AppSections {
             for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
         }
         return rules.firstOrNull { rule -> rule.markers.count { it in found } >= rule.needed }
+    }
+
+    // --- Capturing a screen (to fix the markers when an app changes) -------------
+
+    /** The app whose screens are captured (null: none). */
+    var capturing: String? = null
+        private set
+
+    /** The last captured screen of that app, as text – kept until the user copies it. */
+    var captured: String = ""
+        private set
+
+    fun startCapture(pkg: String) {
+        capturing = pkg
+        captured = ""
+    }
+
+    fun stopCapture() {
+        capturing = null
+    }
+
+    fun clearCapture() {
+        capturing = null
+        captured = ""
+    }
+
+    /** The visible parts with a name, a label or the selected mark, indented by depth. */
+    fun capture(root: AccessibilityNodeInfo) {
+        val out = StringBuilder()
+        var lines = 0
+        fun walk(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 40 || lines >= 400 || !node.isVisibleToUser) return
+            val id = node.viewIdResourceName?.substringAfter(":id/").orEmpty()
+            fun clip(v: CharSequence?) = v?.toString()?.trim()?.replace('\n', ' ')?.take(40).orEmpty()
+            val text = clip(node.text)
+            val desc = clip(node.contentDescription)
+            if (id.isNotEmpty() || text.isNotEmpty() || desc.isNotEmpty() || node.isSelected) {
+                out.append(" ".repeat(minOf(depth, 20)))
+                if (text.isNotEmpty()) out.append('"').append(text).append("\" ")
+                if (desc.isNotEmpty() && desc != text) out.append("desc=\"").append(desc).append("\" ")
+                if (id.isNotEmpty()) out.append("id=").append(id).append(' ')
+                if (node.isSelected) out.append("[SELECTED]")
+                out.append('\n')
+                lines++
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        walk(root, 0)
+        captured = out.toString()
     }
 
     /** The node or one of its nearest parents is selected (a tab's label sits inside it). */

@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertTriangle, EyeOff, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, Copy, EyeOff, ScanSearch, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Section } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { newId } from "@/data/core";
 import { useDeleteSectionBlock, useSaveSectionBlock, useSectionBlocks } from "@/data/sections";
-import { launcher, useIsLauncher, useLauncherState } from "@/lib/launcher";
+import { type LauncherApp, launcher, useIsLauncher, useLauncherState } from "@/lib/launcher";
 import {
   ACTION_TEXT,
   presetOf,
@@ -47,7 +47,7 @@ export function SectionsSection() {
       package: p.package,
       label: p.label,
       name: p.name,
-      saved: saved.find((s) => presetOf(s) === p) ?? null,
+      saved: saved.find((s) => presetOf(s) === p && s.enabled) ?? saved.find((s) => presetOf(s) === p) ?? null,
       preset: true,
     })),
     ...saved
@@ -58,7 +58,9 @@ export function SectionsSection() {
 
   const toggle = (entry: Entry, enabled: boolean) => {
     if (entry.saved) {
-      save.mutate({ ...entry.saved, enabled });
+      // (Switched on twice at once on two devices: all of them follow.)
+      const same = entry.preset ? saved.filter((s) => presetOf(s) === presetOf(entry)) : [entry.saved];
+      same.forEach((s) => save.mutate({ ...s, enabled }));
       return;
     }
     const preset = SECTION_PRESETS.find((p) => p.package === entry.package && p.name === entry.name);
@@ -136,6 +138,8 @@ export function SectionsSection() {
         </div>
       )}
 
+      <CaptureScreen apps={[...new Map(entries.map((e) => [e.package, byPackage.get(e.package)])).values()]} />
+
       <SectionSheet section={editing} onClose={() => setEditing(null)} />
     </Section>
   );
@@ -206,5 +210,88 @@ function SectionForm({ section, open, onClose }: { section: SectionBlock; open: 
         Going back keeps you in the app (e.g. to watch other videos); closing goes to the home screen.
       </p>
     </Sheet>
+  );
+}
+
+/**
+ * When a section isn't caught (the app changed): open the app on that screen, come back,
+ * and copy what the phone saw – the parts' names and labels – to get the markers fixed.
+ * Stays on the phone until copied.
+ */
+function CaptureScreen({ apps }: { apps: (LauncherApp | undefined)[] }) {
+  const [text, setText] = useState("");
+
+  useEffect(() => {
+    const check = () =>
+      void launcher.capturedScreen().then((answer) => {
+        if (typeof answer?.text === "string") setText(answer.text);
+      });
+    check();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+
+  const installed = apps.filter((a): a is LauncherApp => a !== undefined);
+  if (installed.length === 0) return null;
+
+  return (
+    <div className="mt-3 border-t border-line pt-3.5">
+      <p className="text-sm text-muted">
+        Not caught? Capture that screen: the app opens – go there, then come back and copy what the phone saw.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {installed.map((app) => (
+          <Button
+            key={app.package}
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              void launcher.captureScreen(app.package).then((answer) => {
+                if (answer?.ok !== true) toast.warning("Turn on the accessibility service first.");
+              })
+            }
+          >
+            <ScanSearch /> Capture {app.label}
+          </Button>
+        ))}
+      </div>
+      {text && (
+        <div className="mt-2.5">
+          <pre
+            aria-label="Captured screen"
+            className="max-h-56 overflow-auto rounded-xl p-3 font-mono text-[0.7rem] leading-snug whitespace-pre well"
+          >
+            {text}
+          </pre>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                void launcher.clearCapture();
+                setText("");
+              }}
+            >
+              <X /> Clear
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() =>
+                void navigator.clipboard.writeText(text).then(
+                  () => toast.success("Copied"),
+                  () => toast.warning("Couldn't copy – select the text instead."),
+                )
+              }
+            >
+              <Copy /> Copy
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

@@ -103,7 +103,7 @@ class FilterService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         // Screens changing inside an app: only looked at for apps with a blocked section.
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-            if (pkg in AppSections.packages && pkg == current) checkSectionsSoon()
+            if (watched(pkg) && pkg == current) checkSectionsSoon()
             return
         }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
@@ -122,7 +122,7 @@ class FilterService : AccessibilityService() {
             return
         }
         foreground(pkg)
-        if (pkg in AppSections.packages) checkSectionsSoon()
+        if (watched(pkg)) checkSectionsSoon()
     }
 
     override fun onInterrupt() {}
@@ -138,6 +138,8 @@ class FilterService : AccessibilityService() {
 
     private fun foreground(pkg: String) {
         if (pkg == current) return
+        // Back in the launcher after capturing: keep the last screen of the app.
+        if (pkg == packageName && AppSections.captured.isNotEmpty()) AppSections.stopCapture()
         step()
         val now = System.currentTimeMillis()
         val before = current
@@ -163,8 +165,15 @@ class FilterService : AccessibilityService() {
         }, SECTION_CHECK_MS)
     }
 
+    private fun watched(pkg: String) = pkg in AppSections.packages || pkg == AppSections.capturing
+
     private fun checkSections() {
         val pkg = current ?: return
+        if (pkg == AppSections.capturing) {
+            // Capturing: the screen is written down instead of checked.
+            rootInActiveWindow?.takeIf { it.packageName?.toString() == pkg }?.let(AppSections::capture)
+            return
+        }
         val rules = AppSections.forPackage(pkg)
         if (rules.isEmpty()) return
         val root = rootInActiveWindow ?: return

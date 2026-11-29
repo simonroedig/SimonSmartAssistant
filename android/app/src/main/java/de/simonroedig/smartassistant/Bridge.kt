@@ -77,6 +77,29 @@ class Bridge(
                 FilterService.instance?.sectionsChanged()
                 reply(id, JSONObject().put("ok", true))
             }
+            "captureScreen" -> {
+                val pkg = request.optString("package")
+                val launch = activity.packageManager.getLaunchIntentForPackage(pkg)
+                if (FilterService.instance == null || launch == null) {
+                    reply(id, JSONObject().put("ok", false))
+                } else {
+                    AppSections.startCapture(pkg)
+                    reply(id, JSONObject().put("ok", true))
+                    activity.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            "capturedScreen" ->
+                reply(
+                    id,
+                    JSONObject()
+                        .put("capturing", AppSections.capturing != null)
+                        .put("package", AppSections.capturing ?: "")
+                        .put("text", AppSections.captured),
+                )
+            "clearCapture" -> {
+                AppSections.clearCapture()
+                reply(id, JSONObject().put("ok", true))
+            }
             "filterSettings" -> {
                 activity.openAccessibilitySettings()
                 reply(id, JSONObject().put("ok", true))
