@@ -132,6 +132,14 @@ test("daily briefing: set up in Settings, handed in by the task, new on Home unt
   await expect(touchSheet.getByText("This briefing couldn't be made.")).toBeVisible();
   const cdp = await phone.newCDPSession(touch);
   const swipe = async (dx: number) => {
+    // Not while the sheet still springs up: the finger would land somewhere else.
+    await expect
+      .poll(async () => {
+        const before = (await touchSheet.boundingBox())!.y;
+        await touch.waitForTimeout(80);
+        return (await touchSheet.boundingBox())!.y - before;
+      })
+      .toBe(0);
     const box = (await touchSheet
       .getByText("This briefing couldn't be made.")
       .or(touchSheet.getByRole("heading", { name: "🔥 Heute wichtig" }))
