@@ -176,7 +176,7 @@ class LimitOverlay(private val context: Context) {
                 root = view
                 view.requestFocus()
             }
-            .onFailure { limitId = null }
+            .onFailure { this.limitId = null }
     }
 
     fun hide() {
