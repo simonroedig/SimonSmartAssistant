@@ -256,11 +256,11 @@ export function BlockedAppsSection() {
         <div className="mt-3.5 flex items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
           <span className="min-w-0 flex-1">
-            To also send you home when a blocked app is opened another way, turn on the service in accessibility.
+            The accessibility service is off – turn it on, so blocked apps are also closed when opened another way.
             <span className="mt-1.5 block text-xs opacity-90">
-              Greyed out there (&ldquo;restricted setting&rdquo;)? Android asks for this once for apps from outside the
-              Play Store: Settings → Apps → Smart Assistant → ⋮ (top right) → <b>Allow restricted settings</b>, then
-              turn it on.
+              Only if its switch there is greyed out (&ldquo;restricted setting&rdquo;): tap it once, then Settings →
+              Apps → Smart Assistant → ⋮ (top right – it only shows up after that) → <b>Allow restricted settings</b>,
+              and turn it on.
             </span>
           </span>
           <Button variant="primary" size="sm" onClick={() => void launcher.openFilterSettings()}>
