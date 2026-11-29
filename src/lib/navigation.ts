@@ -16,6 +16,8 @@ export type NavStyle = "floating" | "attached";
  * second page's four as small pairs at both ends, without names.
  */
 export type PhoneLayout = "pages" | "all";
+/** All at once: the small pairs as bare icons, or each pair on a faint box of its own. */
+export type PhonePairs = "plain" | "boxed";
 
 export type NavigationPreferences = {
   /** The four sections of the tab bar, left to right (Home sits between or before them). */
@@ -26,6 +28,7 @@ export type NavigationPreferences = {
   /** Phone tab bar: floating or attached – independent of the side rail's. */
   phoneStyle: NavStyle;
   phoneLayout: PhoneLayout;
+  phonePairs: PhonePairs;
   /** Side rail of PC and wall display. */
   railStyle: NavStyle;
 };
@@ -47,6 +50,7 @@ export const DEFAULT_NAVIGATION: NavigationPreferences = {
   rail: ["planner", "shopping", "backlog", "notes", "weather", "media", "mind"],
   phoneStyle: "floating",
   phoneLayout: "pages",
+  phonePairs: "plain",
   railStyle: "floating",
 };
 
@@ -68,6 +72,7 @@ export function parseNavigation(value: unknown): NavigationPreferences {
     // (Earlier one shared `style` for both.)
     phoneStyle: navStyle(nav.phoneStyle ?? nav.style),
     phoneLayout: nav.phoneLayout === "all" ? "all" : "pages",
+    phonePairs: nav.phonePairs === "boxed" ? "boxed" : "plain",
     railStyle: navStyle(nav.railStyle ?? nav.style),
   };
 }

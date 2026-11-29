@@ -14,6 +14,7 @@ import {
   PHONE_MORE,
   PHONE_PAIRS,
   type PhoneLayout,
+  type PhonePairs,
   phoneTabs,
   railItems,
   type SectionId,
@@ -43,6 +44,11 @@ const PAIR_ITEMS: NavItem[][] = PHONE_PAIRS.map((pair) => pair.map(moreItem));
 const PAIR_CORNERS = [
   ["rounded-[var(--pill-radius)_0.5rem_0.5rem_0.5rem]", "rounded-[0.5rem_0.5rem_0.5rem_var(--pill-radius)]"],
   ["rounded-[0.5rem_var(--pill-radius)_0.5rem_0.5rem]", "rounded-[0.5rem_0.5rem_var(--pill-radius)_0.5rem]"],
+];
+/** A pair's box (boxed): its corners the same way – round towards the bar's edge. */
+const PAIR_BOX = [
+  "rounded-[var(--pill-radius)_0.5rem_0.5rem_var(--pill-radius)]",
+  "rounded-[0.5rem_var(--pill-radius)_var(--pill-radius)_0.5rem]",
 ];
 
 function SyncDot() {
@@ -337,6 +343,7 @@ function BottomNav({
   order,
   attached,
   layout,
+  pairs,
   isCurrent,
   onNavigate,
   home,
@@ -344,6 +351,7 @@ function BottomNav({
   order: (SectionId | "home")[];
   attached: boolean;
   layout: PhoneLayout;
+  pairs: PhonePairs;
   isCurrent: (href: string) => boolean;
   onNavigate: (href: string) => void;
   home: { item: NavItem; target: string };
@@ -378,7 +386,10 @@ function BottomNav({
   const tabs = (list: NavItem[]) => <div className="relative flex w-1/2 shrink-0 snap-start">{links(list)}</div>;
 
   const pair = (list: NavItem[], side: number) => (
-    <div className="flex w-10 shrink-0 flex-col">
+    <div
+      data-pair={pairs}
+      className={cn("flex w-10 shrink-0 flex-col", pairs === "boxed" && cn("bg-fg/5", PAIR_BOX[side]))}
+    >
       {list.map((item, i) => (
         <Fragment key={item.href}>
           {i > 0 && <span aria-hidden="true" className="mx-2.5 h-px shrink-0 bg-line" />}
@@ -542,6 +553,7 @@ export function AppShell({
             order={phoneTabs(navigation)}
             attached={navigation.phoneStyle === "attached"}
             layout={navigation.phoneLayout}
+            pairs={navigation.phonePairs}
             isCurrent={isCurrent}
             onNavigate={onNavigate}
             home={home}

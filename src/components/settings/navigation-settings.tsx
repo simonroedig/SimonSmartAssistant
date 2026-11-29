@@ -10,6 +10,7 @@ import {
   type NavStyle,
   type PhoneHome,
   type PhoneLayout,
+  type PhonePairs,
   phoneTabs,
   railItems,
   type SectionId,
@@ -149,6 +150,19 @@ export function NavigationSection() {
               { value: "all", label: "All at once" },
             ]}
           />
+          {nav.phoneLayout === "all" && (
+            <Segmented
+              size="sm"
+              className="self-start"
+              label="Small ones"
+              value={nav.phonePairs}
+              onChange={(phonePairs: PhonePairs) => set({ phonePairs })}
+              options={[
+                { value: "plain", label: "Plain" },
+                { value: "boxed", label: "Boxed" },
+              ]}
+            />
+          )}
         </div>
         <SwapPicker
           label="Phone tab bar"

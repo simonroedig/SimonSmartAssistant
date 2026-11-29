@@ -139,9 +139,7 @@ test("menu: the phone's tab bar swipes to Media, Weather and Settings; Home has 
     .toBeLessThan(50);
 });
 
-test("menu: all at once – Media, Mind, Weather and Settings small at both ends, nothing to swipe", async ({
-  page,
-}) => {
+test("menu: all at once – Media, Mind, Weather and Settings small at both ends, nothing to swipe", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openSettings(page);
   const bar = page.locator("[data-tabbar]");
@@ -158,6 +156,15 @@ test("menu: all at once – Media, Mind, Weather and Settings small at both ends
       expect(b.x + b.width).toBeLessThanOrEqual(390);
     }
     expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(twoPages + 1);
+    // The pairs bare, or each on a faint box.
+    await expect(bar.locator("[data-pair=plain]")).toHaveCount(2);
+    await saved(page, () =>
+      page.getByRole("radiogroup", { name: "Small ones" }).getByRole("radio", { name: "Boxed" }).click(),
+    );
+    await expect(bar.locator("[data-pair=boxed]")).toHaveCount(2);
+    await saved(page, () =>
+      page.getByRole("radiogroup", { name: "Small ones" }).getByRole("radio", { name: "Plain" }).click(),
+    );
     // A small one: highlighted itself, the big ones' highlight hidden.
     await bar.getByRole("link", { name: "Mind", exact: true }).click();
     await expect(page).toHaveURL(/\/mind$/);

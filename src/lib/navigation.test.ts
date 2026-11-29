@@ -83,6 +83,8 @@ describe("navigation order", () => {
     expect(parseNavigation({}).phoneLayout).toBe("pages");
     expect(parseNavigation({ phoneLayout: "all" }).phoneLayout).toBe("all");
     expect(parseNavigation({ phoneLayout: "grid" }).phoneLayout).toBe("pages");
+    expect(parseNavigation({}).phonePairs).toBe("plain");
+    expect(parseNavigation({ phonePairs: "boxed" }).phonePairs).toBe("boxed");
   });
 
   it("reads the cookie, encoded or not", () => {
