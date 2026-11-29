@@ -83,7 +83,7 @@ class Bridge(
                 if (FilterService.instance == null || launch == null) {
                     reply(id, JSONObject().put("ok", false))
                 } else {
-                    AppSections.startCapture(pkg)
+                    ScreenCapture.start(pkg)
                     reply(id, JSONObject().put("ok", true))
                     activity.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
@@ -92,12 +92,11 @@ class Bridge(
                 reply(
                     id,
                     JSONObject()
-                        .put("capturing", AppSections.capturing != null)
-                        .put("package", AppSections.capturing ?: "")
-                        .put("text", AppSections.captured),
+                        .put("capturing", ScreenCapture.pkg != null)
+                        .put("text", ScreenCapture.report()),
                 )
             "clearCapture" -> {
-                AppSections.clearCapture()
+                ScreenCapture.clear()
                 reply(id, JSONObject().put("ok", true))
             }
             "filterSettings" -> {

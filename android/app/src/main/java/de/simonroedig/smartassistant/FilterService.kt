@@ -101,6 +101,10 @@ class FilterService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         val pkg = event.packageName?.toString() ?: return
+        if (pkg == ScreenCapture.pkg) {
+            ScreenCapture.note(event)
+            captureSoon()
+        }
         // Screens changing inside an app: only looked at for apps with a blocked section.
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             if (watched(pkg) && pkg == current) checkSectionsSoon()
@@ -138,8 +142,8 @@ class FilterService : AccessibilityService() {
 
     private fun foreground(pkg: String) {
         if (pkg == current) return
-        // Back in the launcher after capturing: keep the last screen of the app.
-        if (pkg == packageName && AppSections.captured.isNotEmpty()) AppSections.stopCapture()
+        // Back in the launcher after capturing: the report stays as it is.
+        if (pkg == packageName && ScreenCapture.pkg != null && current != null) ScreenCapture.stop()
         step()
         val now = System.currentTimeMillis()
         val before = current
@@ -165,15 +169,22 @@ class FilterService : AccessibilityService() {
         }, SECTION_CHECK_MS)
     }
 
-    private fun watched(pkg: String) = pkg in AppSections.packages || pkg == AppSections.capturing
+    private fun watched(pkg: String) = pkg in AppSections.packages
+
+    private var capturePending = false
+
+    /** Capturing: the app's screen is written down (a few times a second at most). */
+    private fun captureSoon() {
+        if (capturePending) return
+        capturePending = true
+        main.postDelayed({
+            capturePending = false
+            if (ScreenCapture.pkg != null) ScreenCapture.take(this)
+        }, SECTION_CHECK_MS)
+    }
 
     private fun checkSections() {
         val pkg = current ?: return
-        if (pkg == AppSections.capturing) {
-            // Capturing: the screen is written down instead of checked.
-            rootInActiveWindow?.takeIf { it.packageName?.toString() == pkg }?.let(AppSections::capture)
-            return
-        }
         val rules = AppSections.forPackage(pkg)
         if (rules.isEmpty()) return
         val root = rootInActiveWindow ?: return
