@@ -36,6 +36,7 @@ class FilterService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var overlay: LimitOverlay
     private var sectionCheckPending = false
+    private var sectionCheckFor: String? = null
     private var lastSectionAt = 0L
 
     /** The app in front (keyboards, the status bar and our own popup don't count). */
@@ -105,9 +106,10 @@ class FilterService : AccessibilityService() {
             ScreenCapture.note(event)
             captureSoon()
         }
-        // Screens changing inside an app: only looked at for apps with a blocked section.
+        // Screens changing inside an app: only looked at for apps with a blocked section
+        // (and only while that app's window is the active one, see checkSections).
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-            if (watched(pkg) && pkg == current) checkSectionsSoon()
+            if (watched(pkg)) checkSectionsSoon(pkg)
             return
         }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
@@ -116,7 +118,10 @@ class FilterService : AccessibilityService() {
             if (event.className?.toString() == LauncherActivity::class.java.name) foreground(pkg)
             return
         }
-        if (pkg == "com.android.systemui" || pkg in keyboards()) return
+        if (pkg == "com.android.systemui") return
+        // A keyboard popping up isn't an app coming to the front – but an app that also brings
+        // a keyboard along (Snapchat's) is, when one of its screens opens.
+        if (pkg in keyboards() && event.className?.toString()?.endsWith("Activity") != true) return
         if (pkg in AppFilter.blocked) {
             val now = SystemClock.uptimeMillis()
             if (now - lastBlockedAt < COOLDOWN_MS) return
@@ -126,7 +131,7 @@ class FilterService : AccessibilityService() {
             return
         }
         foreground(pkg)
-        if (watched(pkg)) checkSectionsSoon()
+        if (watched(pkg)) checkSectionsSoon(pkg)
     }
 
     override fun onInterrupt() {}
@@ -159,13 +164,18 @@ class FilterService : AccessibilityService() {
 
     // --- Blocked sections ----------------------------------------------------
 
+    /** For the screen capture: what the service holds about [pkg]. */
+    fun describe(pkg: String) =
+        "service: front=${current ?: "-"} watched=${watched(pkg)} keyboard=${pkg in keyboards()} blocked=${pkg in AppFilter.blocked}"
+
     /** At most a few times a second: an app's screen changes all the time while it's used. */
-    private fun checkSectionsSoon() {
+    private fun checkSectionsSoon(pkg: String) {
+        sectionCheckFor = pkg
         if (sectionCheckPending) return
         sectionCheckPending = true
         main.postDelayed({
             sectionCheckPending = false
-            checkSections()
+            sectionCheckFor?.let(::checkSections)
         }, SECTION_CHECK_MS)
     }
 
@@ -183,8 +193,7 @@ class FilterService : AccessibilityService() {
         }, SECTION_CHECK_MS)
     }
 
-    private fun checkSections() {
-        val pkg = current ?: return
+    private fun checkSections(pkg: String) {
         val rules = AppSections.forPackage(pkg)
         if (rules.isEmpty()) return
         val root = rootInActiveWindow
@@ -203,7 +212,7 @@ class FilterService : AccessibilityService() {
 
     /** New sections from the dashboard. */
     fun sectionsChanged() {
-        if (current in AppSections.packages) checkSectionsSoon()
+        current?.takeIf(::watched)?.let(::checkSectionsSoon)
     }
 
     /** Into one of the limited apps (or back to it): new visit? closed? still waiting? */

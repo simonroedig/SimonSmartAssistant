@@ -91,6 +91,7 @@ object ScreenCapture {
         out.append("blocked here: ")
             .append(if (rules.isEmpty()) "none" else rules.joinToString(" / ") { "${it.name} ${it.markers.joinToString(",")} ${it.action}" })
             .append('\n')
+        out.append(FilterService.instance?.describe(target) ?: "service: not running").append('\n')
         out.append("checks: ").append(checks)
         if (checks > 0) out.append(" (last on: ").append(checkedIn).append(')')
         out.append(", caught: ").append(caught.ifEmpty { "nothing" }).append('\n')
