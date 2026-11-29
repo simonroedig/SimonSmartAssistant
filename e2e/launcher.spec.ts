@@ -27,7 +27,7 @@ async function fakeLauncher(page: Page, extraApps: { id: string; label: string; 
         }
         const answer =
           message.type === "hello"
-            ? { version: 3, versionName: "1.3", features: ["recent", "appfilter"] }
+            ? { version: 3, versionName: "1.3", features: ["recent", "appfilter", "applimits"] }
             : message.type === "appFilter"
               ? { enabled: w.__filterOn === true, blocked: (w.__blocked as string[]) ?? [] }
               : message.type === "recent"
@@ -262,6 +262,69 @@ test("launcher: block an app for good – confirm, no unblock, greyed out and no
   await page.getByRole("list", { name: "Apps" }).getByRole("button", { name: "Tor Browser (blocked)" }).click();
   await expect(page.getByText("Tor Browser is blocked")).toBeVisible();
   expect((await sent(page)).some((m) => m.type === "launch" && m.app === tor.id)).toBe(false);
+});
+
+test("launcher: time limits – pick apps and steps, handed to the phone, switched off and deleted", async ({ page }) => {
+  await fakeLauncher(page);
+  await page.goto("/settings");
+  const section = page.locator("section").filter({ hasText: "Time limits" }).last();
+  const limitsSent = async () =>
+    ((await sent(page)).filter((m) => m.type === "setAppLimits").at(-1)?.limits ?? []) as {
+      packages: string[];
+      steps: unknown[];
+      counting: string;
+      repeatEvery: number | null;
+    }[];
+  const forBank = async () => (await limitsSent()).find((l) => l.packages.includes("de.bank"));
+
+  // Without an app, a new limit is simply not made.
+  await section.getByRole("button", { name: "Add a time limit" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("heading", { name: "New time limit" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toHaveCount(0);
+
+  // An app, the default steps (warning at 20, a 5-minute wait at 40), the wait made longer.
+  await section.getByRole("button", { name: "Add a time limit" }).click();
+  await sheet.getByLabel("Apps (their time adds up)").fill("ban");
+  await sheet.getByRole("list", { name: "Apps to add" }).getByRole("button", { name: "Bank" }).click();
+  await expect(sheet.getByRole("button", { name: "Remove Bank" })).toBeVisible();
+  await sheet.getByLabel("Step 2: wait how many minutes").fill("10");
+  await sheet.getByRole("button", { name: "Done" }).click();
+
+  const row = section.getByRole("list", { name: "Time limits" }).getByRole("listitem").filter({ hasText: "Bank" });
+  await expect(row).toContainText("20 min: warning · 40 min: wait 10 min · then every 20 min");
+  await expect.poll(forBank).toEqual({
+    id: expect.any(String),
+    packages: ["de.bank"],
+    labels: ["Bank"],
+    steps: [
+      { after: 20, action: "warn" },
+      { after: 40, action: "wait", wait: 10 },
+    ],
+    counting: "day",
+    repeatEvery: 20,
+  });
+
+  // Changed: per visit, only the wait, not again.
+  await row.getByRole("button", { name: /Bank/ }).click();
+  await sheet.getByRole("radio", { name: "Per visit" }).click();
+  await sheet.getByRole("button", { name: "Remove step 1" }).click();
+  await sheet.getByRole("switch", { name: "Repeat the last step" }).click();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(row).toContainText("40 min: wait 10 min (per visit)");
+  await expect.poll(async () => (await forBank())?.repeatEvery).toBeNull();
+  expect((await forBank())?.counting).toBe("visit");
+
+  // Off: the phone no longer has it. Without the accessibility service, a note says why it isn't counted.
+  await row.getByRole("switch").click();
+  await expect.poll(forBank).toBeUndefined();
+  await expect(section.getByText(/Not counted yet/)).toBeVisible();
+
+  // Deleted.
+  await row.getByRole("button", { name: /Bank/ }).click();
+  await sheet.getByRole("button", { name: "Delete this time limit" }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test("launcher: a newer app version is offered on the home screen", async ({ page }) => {

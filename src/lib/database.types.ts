@@ -3,6 +3,43 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      app_limits: {
+        Row: {
+          apps: NonNullable<Json>;
+          counting: string;
+          created_at: string;
+          enabled: boolean;
+          id: string;
+          repeat_every: number | null;
+          steps: NonNullable<Json>;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          apps: NonNullable<Json>;
+          counting?: string;
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          repeat_every?: number | null;
+          steps: NonNullable<Json>;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          apps?: NonNullable<Json>;
+          counting?: string;
+          created_at?: string;
+          enabled?: boolean;
+          id?: string;
+          repeat_every?: number | null;
+          steps?: NonNullable<Json>;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       birthdays: {
         Row: {
           created_at: string;

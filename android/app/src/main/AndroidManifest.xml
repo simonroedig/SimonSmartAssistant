@@ -64,8 +64,8 @@
             android:name=".InstallReceiver"
             android:exported="false" />
 
-        <!-- The NSFW filter: reads the browsers' address bar / search box to block
-             adult sites. The user turns it on by hand; it is limited to browsers. -->
+        <!-- The app filter and time limits: reacts only to which app is in front (blocked
+             apps, time limits with their popup). The user turns it on by hand. -->
         <service
             android:name=".FilterService"
             android:exported="false"

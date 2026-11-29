@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Smart Assistant</string>
     <string name="filter_label">Smart Assistant app filter</string>
-    <string name="filter_description">Blocks the apps you choose: when a blocked app opens, it sends you back to the home screen. It only checks which app is in front; nothing inside any app is read or sent anywhere.</string>
+    <string name="filter_description">Blocks the apps you choose and keeps your time limits: a blocked app sends you back to the home screen, and time in limited apps is counted for their warnings and breaks. It only checks which app is in front; nothing inside any app is read or sent anywhere.</string>
 </resources>

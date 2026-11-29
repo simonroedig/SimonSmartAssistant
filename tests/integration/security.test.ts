@@ -33,6 +33,7 @@ const TABLES = [
   "notes",
   "birthdays",
   "blocked_apps",
+  "app_limits",
   "note_categories",
   "media_titles",
   "mind_items",
@@ -382,6 +383,52 @@ describe("database security", () => {
     expect(duplicate?.code).toBe("23505");
     const { error: invalid } = await alice.client.from("blocked_apps").insert({ package: "not a package" });
     expect(invalid?.code).toBe("23514");
+  });
+
+  it("keeps time limits private and only stores well-formed ones", async () => {
+    const apps = [{ package: "com.example.feed", label: "Feed" }];
+    const steps = [
+      { after: 20, action: "warn" },
+      { after: 40, action: "wait", wait: 5 },
+    ];
+    const { data: row, error } = await alice.client
+      .from("app_limits")
+      .insert({ apps, steps, repeat_every: 20 })
+      .select()
+      .single();
+    expect(error).toBeNull();
+    expect(row!.user_id).toBe(alice.userId);
+    expect(row!.counting).toBe("day");
+
+    const { data: seenByBob } = await bob.client.from("app_limits").select("*").eq("id", row!.id);
+    expect(seenByBob).toEqual([]);
+    const { data: changedByBob } = await bob.client
+      .from("app_limits")
+      .update({ enabled: false })
+      .eq("id", row!.id)
+      .select();
+    expect(changedByBob).toEqual([]);
+    const { error: spoofError } = await bob.client.from("app_limits").insert({ apps, steps, user_id: alice.userId });
+    expect(spoofError?.code).toBe("42501");
+
+    for (const bad of [
+      { apps: [], steps },
+      { apps: [{ package: "not a package" }], steps },
+      { apps: [{ label: "No package" }], steps },
+      { apps, steps: [] },
+      { apps, steps: [{ after: 0, action: "warn" }] },
+      { apps, steps: [{ after: 20, action: "explode" }] },
+      { apps, steps: [{ after: 20, action: "wait" }] },
+      { apps, steps: [{ after: "20", action: "warn" }] },
+      { apps, steps, counting: "week" },
+      { apps, steps, repeat_every: 0 },
+    ]) {
+      const { error: invalid } = await alice.client.from("app_limits").insert(bad as never); // (deliberately malformed)
+      expect(invalid?.code, JSON.stringify(bad)).toBe("23514");
+    }
+
+    const { error: deleteError } = await alice.client.from("app_limits").delete().eq("id", row!.id);
+    expect(deleteError).toBeNull();
   });
 
   it("keeps note categories private and only links notes to the user's own", async () => {

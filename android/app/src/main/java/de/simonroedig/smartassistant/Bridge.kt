@@ -45,7 +45,7 @@ class Bridge(
                         .put("version", BuildConfig.VERSION_CODE)
                         .put("versionName", BuildConfig.VERSION_NAME)
                         // What this version can do beyond the basics (older ones don't say).
-                        .put("features", JSONArray(listOf("recent", "appfilter"))),
+                        .put("features", JSONArray(listOf("recent", "appfilter", "applimits"))),
                 )
             "apps" -> background.execute {
                 val list = runCatching { apps.list() }.getOrNull()
@@ -65,6 +65,11 @@ class Bridge(
                 val array = request.optJSONArray("packages") ?: JSONArray()
                 val packages = (0 until array.length()).map { array.optString(it) }.filter { it.isNotEmpty() }.toSet()
                 AppFilter.set(activity, packages)
+                reply(id, JSONObject().put("ok", true))
+            }
+            "setAppLimits" -> {
+                AppLimits.set(activity, request.optJSONArray("limits") ?: JSONArray())
+                FilterService.instance?.limitsChanged()
                 reply(id, JSONObject().put("ok", true))
             }
             "filterSettings" -> {

@@ -23,6 +23,7 @@ export type DayNote = Tables<"day_notes">;
 export type Note = Tables<"notes">;
 export type Birthday = Tables<"birthdays">;
 export type BlockedApp = Tables<"blocked_apps">;
+export type AppLimitRow = Tables<"app_limits">;
 export type NoteCategory = Tables<"note_categories">;
 export type MediaTitle = Tables<"media_titles">;
 export type MindItem = Tables<"mind_items">;
@@ -40,6 +41,7 @@ export type SyncedTable =
   | "notes"
   | "birthdays"
   | "blocked_apps"
+  | "app_limits"
   | "note_categories"
   | "media_titles"
   | "mind_items"
@@ -62,6 +64,7 @@ export const queryKeys = {
   vaultStatus: ["vault_status"] as const,
   birthdays: ["birthdays"] as const,
   blockedApps: ["blocked_apps"] as const,
+  appLimits: ["app_limits"] as const,
   media: ["media_titles"] as const,
   mind: ["mind_items"] as const,
   briefings: ["briefings"] as const,

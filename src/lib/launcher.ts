@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { PhoneLimit } from "./app-limits";
 
 /**
  * The Android launcher app shows this dashboard and injects `window.SmartLauncher`
@@ -227,6 +228,8 @@ export const launcher = {
   openFilterSettings: () => request("filterSettings"),
   /** Hands the blocked apps (package names, from the account) to the phone, which enforces them. */
   setBlockedApps: (packages: string[]) => request("setBlockedApps", { packages }),
+  /** Hands the time limits (from the account) to the phone, which counts and enforces them. */
+  setAppLimits: (limits: PhoneLimit[]) => request("setAppLimits", { limits }),
 };
 
 /** The newest launcher version published on this server (by the Android workflow). */

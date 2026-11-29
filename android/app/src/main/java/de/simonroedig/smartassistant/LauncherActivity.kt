@@ -200,6 +200,8 @@ class LauncherActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        // The time limits stop counting the app just left.
+        FilterService.instance?.launcherShown()
         if (offline.isShown) retry()
     }
 

@@ -5,8 +5,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { appsIsBelow, homeIsBelow } from "@/components/shell/app-link";
+import { useAppLimits } from "@/data/app-limits";
 import { useBlockApp, useBlockedApps } from "@/data/blocked-apps";
 import { newId } from "@/data/core";
+import { limitsForPhone, readLimit } from "@/lib/app-limits";
 import {
   connectLauncher,
   getHomeView,
@@ -78,9 +80,21 @@ function useSyncBlockedApps(isLauncher: boolean) {
   }, [isLauncher, data, block]);
 }
 
+/** The time limits, too: the phone gets them whenever they change (also from another device). */
+function useSyncAppLimits(isLauncher: boolean) {
+  const { features } = useLauncherState();
+  const supported = isLauncher && features.includes("applimits");
+  const { data } = useAppLimits(supported);
+  useEffect(() => {
+    if (!supported || !data) return;
+    void launcher.setAppLimits(limitsForPhone(data.map(readLimit)));
+  }, [supported, data]);
+}
+
 export function LauncherSync() {
   const isLauncher = useIsLauncher();
   useSyncBlockedApps(isLauncher);
+  useSyncAppLimits(isLauncher);
   const router = useRouter();
   const pathname = usePathname();
   const path = useRef(pathname);

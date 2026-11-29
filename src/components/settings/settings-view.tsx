@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatLocationLong } from "@/lib/weather/open-meteo";
 import { Passkeys } from "./passkeys";
 import { BlockedAppsSection, LauncherSection } from "@/components/launcher/launcher-widgets";
+import { AppLimitsSection } from "@/components/launcher/app-limits-section";
 import { VaultSection } from "@/components/notes/vault-settings";
 import { BackupSection } from "./backup-section";
 import { BriefingSection } from "./briefing-settings";
@@ -143,6 +144,7 @@ export function SettingsView() {
           <NavigationSection />
           <LauncherSection />
           <BlockedAppsSection />
+          <AppLimitsSection />
         </div>
 
         <div className="flex flex-col gap-4">
