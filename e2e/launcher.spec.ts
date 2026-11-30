@@ -76,6 +76,9 @@ test("launcher: Home switches to the apps; open, search and come back with the h
   await expect(tabs.getByRole("link", { name: "Apps" })).toHaveAttribute("aria-current", "page");
   const apps = page.getByRole("list", { name: "Apps" });
   await expect(apps.getByRole("button")).toHaveText(["Bank", "Firefox", "WhatsApp"]);
+  // The search sits above the floating tab bar, never behind it.
+  const field = (await page.getByLabel("Search apps or the web").boundingBox())!;
+  expect(field.y + field.height).toBeLessThanOrEqual((await tabs.boundingBox())!.y);
 
   // Search results start at the bottom right, next to the thumb.
   await page.getByLabel("Search apps or the web").fill("a");
