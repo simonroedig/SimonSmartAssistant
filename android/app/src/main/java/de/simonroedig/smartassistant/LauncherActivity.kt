@@ -18,6 +18,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.accessibility.AccessibilityManager
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -95,7 +96,11 @@ class LauncherActivity : ComponentActivity() {
         applySystemBars(prefs.getBoolean("dark", true))
 
         root = FrameLayout(this).apply { setBackgroundColor(background) }
-        webView = WebView(this).apply { setBackgroundColor(background) }
+        webView = WebView(this).apply {
+            setBackgroundColor(background)
+            // No stretch at the ends: it stretched the whole page, the fixed tab bar with it.
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
         root.addView(webView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         apps = AppRepository(this)
         // The blocked-apps set, ready for the accessibility service.
