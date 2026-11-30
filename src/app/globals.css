@@ -184,9 +184,6 @@
 
 @layer base {
   html {
-    /* No stretch or glow when pulling past the ends: it stretched the fixed tab bar too, as
-       if it scrolled with the page (the lists keep theirs to themselves: overscroll-contain). */
-    overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
