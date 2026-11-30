@@ -5,7 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, useIsPresent, useMotionValue, useTransform } from "motion/react";
 import { type Ref, useMemo, useRef, useState } from "react";
 import { TemplateView } from "@/components/notes/template-note";
-import { FILL_BODY, FillPage, PageBody, PageHeader } from "@/components/shell/page-header";
+import { FILL_BODY, FILL_SCROLL_END, FillPage, PageBody, PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
 import { CHIP, CHIP_IDLE, CHIP_ON } from "@/components/ui/chip";
 import { Fab } from "@/components/ui/fab";
@@ -102,7 +102,7 @@ export function MindView({ initialTab }: { initialTab?: string }) {
   const open = (kind: MindKind, item: MindItem | null) => setSheet({ kind, item });
 
   return (
-    <FillPage>
+    <FillPage underBar>
       <div
         className="flex [touch-action:pan-y] flex-col overflow-x-clip max-md:min-h-0 max-md:flex-1 md:min-h-dvh"
         {...swipe}
@@ -142,7 +142,10 @@ export function MindView({ initialTab }: { initialTab?: string }) {
           {/* Phones: this part scrolls (room at its end for the + button). */}
           <div
             ref={scroller}
-            className="relative [touch-action:pan-y] max-md:-mx-4 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-contain max-md:px-4 max-md:pb-24"
+            className={cn(
+              "relative [touch-action:pan-y] max-md:-mx-4 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-contain max-md:px-4",
+              FILL_SCROLL_END,
+            )}
           >
             {/* Slides in from the side it comes from – without fading: the cards' frosted glass
                 would show what lies behind them unblurred while it fades (the deck flashed). */}

@@ -43,6 +43,7 @@ import { PALETTE } from "@/lib/palette";
 import { positionAtStart, positionForMove } from "@/lib/ordering";
 import { FIELD_FOCUS, PINNED_CARD, PINNED_FRAME, TOAST_TONE, TONE_STYLES } from "@/lib/tones";
 import { cn } from "@/lib/utils";
+import { FILL_SCROLL_END } from "@/components/shell/page-header";
 import { lockVault, useVaultOpen } from "@/lib/vault";
 import { afterSheetClosed, inPageDepth, pushInPage } from "@/lib/history";
 import { matchesSearch, searchTerms } from "@/lib/note-search";
@@ -715,7 +716,10 @@ export function NotesBoard({
       {/* Phones: only this part scrolls (room at the end for the + button). */}
       <div
         ref={scroller}
-        className="[touch-action:pan-y] max-md:-mx-4 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-contain max-md:px-4 max-md:pb-20"
+        className={cn(
+          "[touch-action:pan-y] max-md:-mx-4 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-contain max-md:px-4",
+          FILL_SCROLL_END,
+        )}
       >
         <motion.div
           key={viewKey(view)}
@@ -762,7 +766,7 @@ export function NotesBoard({
         onClick={() => setEditor({ mode: "create", placement: here })}
         className={cn(
           // Phones: the same spot as the planner's + (1rem inside its card, plus the card's 1px border).
-          "max-md:absolute max-md:right-[calc(1rem+1px)] max-md:bottom-[calc(1rem+1px)] md:fixed md:right-[calc(2*var(--gutter))] md:bottom-[calc(2*var(--gutter))]",
+          "max-md:absolute max-md:right-[calc(1rem+1px)] max-md:bottom-[calc(var(--page-bottom)+1rem+1px)] md:fixed md:right-[calc(2*var(--gutter))] md:bottom-[calc(2*var(--gutter))]",
           TONE_STYLES.orange.solid,
         )}
       />

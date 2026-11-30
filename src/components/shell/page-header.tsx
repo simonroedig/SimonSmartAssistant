@@ -38,14 +38,24 @@ export function PageBody({ className, children }: { className?: string; children
  * itself – the list inside scrolls, and its "add" row stays at the bottom,
  * near the thumb.
  */
-export function FillPage({ children }: { children: React.ReactNode }) {
+export function FillPage({ underBar = false, children }: { underBar?: boolean; children: React.ReactNode }) {
   return (
     // Clipped (not scrolled), with room for the cards' shadows to show above the tab bar.
-    <div className="flex flex-col max-md:h-[calc(100dvh-var(--page-bottom))] max-md:overflow-clip max-md:[overflow-clip-margin:1.5rem] md:block">
+    // `underBar`: a list runs on under the floating tab bar, to the screen's edge (its
+    // scrolling part keeps `FILL_SCROLL_END` free at the end) – as on the pages that scroll whole.
+    <div
+      className={cn(
+        "flex flex-col max-md:overflow-clip max-md:[overflow-clip-margin:1.5rem] md:block",
+        underBar ? "max-md:-mb-(--page-bottom) max-md:h-dvh" : "max-md:h-[calc(100dvh-var(--page-bottom))]",
+      )}
+    >
       {children}
     </div>
   );
 }
+
+/** End of the scrolling part of an `underBar` page: clear of the tab bar and the + button. */
+export const FILL_SCROLL_END = "max-md:pb-[calc(var(--page-bottom)+5.5rem)]";
 
 /** Body of a `FillPage`: on phones it takes the remaining height. */
 export const FILL_BODY = "max-md:flex max-md:min-h-0 max-md:flex-1 max-md:flex-col max-md:pb-0";

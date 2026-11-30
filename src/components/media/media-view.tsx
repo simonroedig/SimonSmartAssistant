@@ -4,7 +4,7 @@ import { Check, ExternalLink, MoreHorizontal, Pencil, TriangleAlert } from "luci
 import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
-import { FILL_BODY, FillPage, PageBody, PageHeader } from "@/components/shell/page-header";
+import { FILL_BODY, FILL_SCROLL_END, FillPage, PageBody, PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CHIP, CHIP_IDLE, CHIP_ON } from "@/components/ui/chip";
@@ -116,7 +116,7 @@ export function MediaView({ initialTab }: { initialTab?: string }) {
     // Phones: the title and the tabs stay; only the list below them scrolls (like the notes).
     // Sideways moves are the page's (swipes); nothing may stick out sideways while a
     // list slides in, or the whole page – tab bar included – would wobble.
-    <FillPage>
+    <FillPage underBar>
       <div
         className="flex [touch-action:pan-y] flex-col overflow-x-clip max-md:min-h-0 max-md:flex-1 md:min-h-dvh"
         {...swipe}
@@ -159,7 +159,13 @@ export function MediaView({ initialTab }: { initialTab?: string }) {
           </div>
 
           {/* Phones: this part scrolls (room at its end for the + button). */}
-          <div ref={scroller} className="[touch-action:pan-y] max-md:-mx-4 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-contain max-md:px-4 max-md:pb-24">
+          <div
+            ref={scroller}
+            className={cn(
+              "[touch-action:pan-y] max-md:-mx-4 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-contain max-md:px-4",
+              FILL_SCROLL_END,
+            )}
+          >
             <motion.div
               key={tab}
               initial={{ opacity: 0, x: shown.direction * 28 }}

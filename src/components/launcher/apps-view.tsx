@@ -234,13 +234,13 @@ export function AppsView() {
   };
 
   return (
-    <FillPage>
+    <FillPage underBar>
       <PageHeader title="Apps" subtitle={apps ? `${apps.length} apps` : undefined} />
       <PageBody className={FILL_BODY}>
         <div className="flex min-h-0 flex-1 flex-col">
           <div
             ref={scroller}
-            className="-mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-3"
+            className="-mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-3 max-md:pb-[calc(var(--page-bottom)+0.75rem)]"
           >
             {apps === null ? (
               <ul className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6">
