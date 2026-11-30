@@ -16,10 +16,11 @@ function lastMonday() {
   return { key, row: `Mon ${d.getDate()} ${month}` };
 }
 
-/** A week without anything in it is one line – opened here. */
+/** A week folded away: opened here. */
 async function openWeek(page: Page, key: string) {
-  const folded = page.locator(`#week-${key}`).getByRole("button", { name: /No time$/ });
-  if (await folded.isVisible()) await folded.click();
+  const header = page.locator(`#week-${key}`).getByRole("button", { name: /^Week \d+ / });
+  if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
+  await expect(header).toHaveAttribute("aria-expanded", "true");
 }
 
 /** Settings → Work time → "Hide on days off". */
@@ -109,6 +110,29 @@ test("work time: clock in and out on Home, a day's times and a week's hours in t
   await expect(page).toHaveURL(new RegExp(`/planner/work\\?day=${monday.key}$`));
   await page.getByRole("button", { name: "Back to the planner" }).click();
   await expect(page).toHaveURL(/\/planner(\?|$)/);
+
+  // Planner → Work time → Home: home, not back to the planner (the level in between goes too).
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Main" }).last().getByRole("link", { name: "Planner" }).click();
+  await expect(page).toHaveURL(/\/planner$/);
+  await page.getByRole("button", { name: "Work time" }).click();
+  await expect(page).toHaveURL(/\/planner\/work$/);
+  // The newest week is open, the others folded – each opens and folds on a tap.
+  const thisWeek = page
+    .locator("[id^=week-]")
+    .first()
+    .getByRole("button", { name: /^Week \d+ / });
+  await expect(thisWeek).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(`#week-${monday.key}`).getByRole("button", { name: /^Week \d+ / })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await thisWeek.click();
+  await expect(thisWeek).toHaveAttribute("aria-expanded", "false");
+  await thisWeek.click();
+  await expect(thisWeek).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("navigation", { name: "Main" }).last().getByRole("link", { name: "Home" }).click();
+  await expect(page).toHaveURL(/\/$/);
 
   // Tidy up: the day and the week's hours go again.
   await page.goto(`/planner/work?day=${monday.key}`);

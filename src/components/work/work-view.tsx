@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
@@ -51,10 +51,11 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
   const back = useBack();
   const swipe = useSwipe((direction) => direction === -1 && back());
   const focus = requestedDay && isDayKey(requestedDay) ? requestedDay : null;
+  const focusWeek = focus ? startOfWeek(focus) : null;
   const [count, setCount] = useState(PAGE_WEEKS);
   const [editing, setEditing] = useState<DayKey | null>(null);
   const [targetWeek, setTargetWeek] = useState<DayKey | null>(null);
-  const [expanded, setExpanded] = useState<DayKey[]>([]);
+  const [toggled, setToggled] = useState<DayKey[]>([]);
 
   // Opened at a day further back: show enough weeks to reach it.
   const needed = today && focus ? Math.floor(diffInDays(startOfWeek(today), startOfWeek(focus)) / 7) + 1 : 0;
@@ -115,79 +116,105 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
 
         {!today || sessions.isPending
           ? Array.from({ length: 2 }, (_, i) => <div key={i} className="skeleton h-72 rounded-(--radius-card)" />)
-          : list.map((week) =>
-              // A week without anything in it (before you started, a holiday): one line, opened on a tap.
-              week.minutes === 0 &&
-              week.target === null &&
-              !week.days.some((d) => d.work) &&
-              week.week !== weeks[0] &&
-              !(focus && startOfWeek(focus) === week.week) &&
-              !expanded.includes(week.week) ? (
-                <Card key={week.week} id={`week-${week.week}`} className="scroll-mt-4">
-                  <button
-                    type="button"
-                    onClick={() => setExpanded((list) => [...list, week.week])}
-                    className="flex min-h-14 items-baseline gap-2 rounded-(--radius-card) px-5 text-left transition-colors hover:bg-surface-hover active:bg-surface-hover"
-                  >
-                    <span className="self-center font-semibold">Week {isoWeek(week.week)}</span>
-                    <span className="self-center truncate text-sm text-faint">
-                      {formatDayMonthShort(fromDayKey(week.week))} –{" "}
-                      {formatDayMonthShort(fromDayKey(addDays(week.week, 6)))}
-                    </span>
-                    <span className="ml-auto self-center text-sm text-faint">No time</span>
-                  </button>
-                </Card>
-              ) : (
-                <Card key={week.week} id={`week-${week.week}`} className="scroll-mt-4 px-2 pt-4 pb-2">
-                  <div className="flex items-baseline gap-2 px-3">
-                    <h2 className="font-semibold">Week {isoWeek(week.week)}</h2>
-                    <span className="truncate text-sm text-faint">
-                      {formatDayMonthShort(fromDayKey(week.week))} –{" "}
-                      {formatDayMonthShort(fromDayKey(addDays(week.week, 6)))}
-                    </span>
-                    <span className="ml-auto text-lg font-semibold tabular">{formatHours(week.minutes)}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTargetWeek(week.week)}
-                    aria-label={`Week ${isoWeek(week.week)}: hours it should have`}
-                    className="mx-1 mt-1 flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm transition-colors hover:bg-surface-hover active:bg-surface-hover"
-                  >
-                    {week.target === null ? (
-                      <span className="flex items-center gap-1.5 text-faint">
-                        <Plus className="size-4" /> Hours it should have
+          : list.map((week) => {
+              // The newest week is open (and the one of a day opened from the planner); any
+              // other opens on a tap – and each folds away again.
+              const open = (week.week === weeks[0] || week.week === focusWeek) !== toggled.includes(week.week);
+              const dates = `${formatDayMonthShort(fromDayKey(week.week))} – ${formatDayMonthShort(fromDayKey(addDays(week.week, 6)))}`;
+              return (
+                <Card
+                  key={week.week}
+                  id={`week-${week.week}`}
+                  className={cn("scroll-mt-4 px-2", open ? "pt-2 pb-2" : "py-1")}
+                >
+                  <h2>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() =>
+                        setToggled((list) =>
+                          list.includes(week.week) ? list.filter((w) => w !== week.week) : [...list, week.week],
+                        )
+                      }
+                      className="flex min-h-12 w-full items-center gap-2 rounded-2xl pr-3 pl-1.5 text-left transition-colors hover:bg-surface-hover active:bg-surface-hover"
+                    >
+                      <ChevronRight
+                        className={cn(
+                          "size-5 shrink-0 text-faint transition-transform duration-200",
+                          open && "rotate-90",
+                        )}
+                      />
+                      <span className="font-semibold">Week {isoWeek(week.week)}</span>
+                      <span className="min-w-0 truncate text-sm text-faint">{dates}</span>
+                      <span className="ml-auto flex shrink-0 items-center gap-2">
+                        {!open && week.balance !== null && (
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-xs font-semibold tabular",
+                              balanceChip(week.balance),
+                            )}
+                          >
+                            {formatBalance(week.balance)}
+                          </span>
+                        )}
+                        {week.minutes > 0 || open ? (
+                          <span className={cn("font-semibold tabular", open && "text-lg")}>
+                            {formatHours(week.minutes)}
+                          </span>
+                        ) : (
+                          <span className="text-sm text-faint">No time</span>
+                        )}
                       </span>
-                    ) : (
-                      <>
-                        <span className="text-muted">of {formatHours(week.target)}</span>
-                        <span
-                          className={cn("rounded-full px-2 py-0.5 font-semibold tabular", balanceChip(week.balance!))}
-                        >
-                          {formatBalance(week.balance!)}
-                        </span>
-                      </>
-                    )}
-                  </button>
-                  <ul className="mt-1 flex flex-col">
-                    {week.days
-                      // The working week always; a weekend day when it had work (or is today).
-                      .filter((d, i) => i < 5 || d.work || d.day === today)
-                      .map(({ day, work }) => (
-                        <li key={day}>
-                          <DayRow
-                            day={day}
-                            work={work}
-                            isToday={day === today}
-                            future={today !== null && day > today}
-                            focused={day === focus}
-                            onOpen={() => setEditing(day)}
-                          />
-                        </li>
-                      ))}
-                  </ul>
+                    </button>
+                  </h2>
+                  {open && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setTargetWeek(week.week)}
+                        aria-label={`Week ${isoWeek(week.week)}: hours it should have`}
+                        className="mx-1 flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm transition-colors hover:bg-surface-hover active:bg-surface-hover"
+                      >
+                        {week.target === null ? (
+                          <span className="flex items-center gap-1.5 text-faint">
+                            <Plus className="size-4" /> Hours it should have
+                          </span>
+                        ) : (
+                          <>
+                            <span className="text-muted">of {formatHours(week.target)}</span>
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 font-semibold tabular",
+                                balanceChip(week.balance!),
+                              )}
+                            >
+                              {formatBalance(week.balance!)}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                      <ul className="mt-1 flex flex-col">
+                        {week.days
+                          // The working week always; a weekend day when it had work (or is today).
+                          .filter((d, i) => i < 5 || d.work || d.day === today)
+                          .map(({ day, work }) => (
+                            <li key={day}>
+                              <DayRow
+                                day={day}
+                                work={work}
+                                isToday={day === today}
+                                future={today !== null && day > today}
+                                focused={day === focus}
+                                onOpen={() => setEditing(day)}
+                              />
+                            </li>
+                          ))}
+                      </ul>
+                    </>
+                  )}
                 </Card>
-              ),
-            )}
+              );
+            })}
 
         {today && !sessions.isPending && (
           <Button variant="ghost" className="self-center" onClick={() => setCount(shown + PAGE_WEEKS)}>

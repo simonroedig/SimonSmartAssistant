@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { backOutOfPage, inPageDepth, leaveInPage } from "@/lib/history";
+import { backOutOfPage, leaveDepth, leaveInPage, setParentBelow } from "@/lib/history";
 
 const HOME_BELOW_KEY = "ssa:home-below";
 const APPS_BELOW_KEY = "ssa:apps-below";
@@ -50,6 +50,11 @@ export function useTrackHomeBelow() {
   const previous = useRef<string | null>(null);
   useEffect(() => {
     if (previous.current === "/" && pathname !== "/") flag(HOME_BELOW_KEY, true);
+    // A level deeper (Planner → Work time) sits right on its parent; anything else doesn't.
+    // (Reloaded, the history is still the same – kept as it was.)
+    if (previous.current !== null) {
+      setParentBelow(previous.current !== "/" && pathname.startsWith(`${previous.current}/`));
+    }
     if (isHomeLike(pathname)) flag(APPS_BELOW_KEY, false);
     else if (previous.current === "/apps") flag(APPS_BELOW_KEY, true);
     previous.current = pathname;
@@ -91,7 +96,7 @@ export function AppLink({
           e.preventDefault();
           if (appsIsBelow()) backOutOfPage();
           else leaveInPage(() => router.replace("/apps"));
-        } else if (inPageDepth() > 0) {
+        } else if (leaveDepth() > 0) {
           e.preventDefault();
           leaveInPage(() => (fromHome ? router.push(href) : router.replace(href)));
         }

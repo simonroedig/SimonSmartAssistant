@@ -21,6 +21,33 @@ export function inPageDepth(): number {
   return typeof depth === "number" && depth > 0 ? depth : 0;
 }
 
+const PARENT_BELOW_KEY = "ssa:parent-below";
+
+/**
+ * Whether this page was opened from its parent page (Planner → Work time): one more
+ * entry to give back before leaving for another section or home.
+ */
+export function parentIsBelow(): boolean {
+  try {
+    return sessionStorage.getItem(PARENT_BELOW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setParentBelow(on: boolean) {
+  try {
+    sessionStorage.setItem(PARENT_BELOW_KEY, on ? "1" : "0");
+  } catch {
+    // Private mode – back simply goes through the history then.
+  }
+}
+
+/** Entries to give back before leaving the section: the page's own, and its parent page's. */
+export function leaveDepth(): number {
+  return inPageDepth() + (parentIsBelow() ? 1 : 0);
+}
+
 /** A history entry of the page's own, on top of the current one (counted by `inPageDepth`). */
 export function pushInPage(data: Record<string, unknown>) {
   window.history.pushState({ ...data, inPage: inPageDepth() + 1 }, "");
@@ -28,7 +55,7 @@ export function pushInPage(data: Record<string, unknown>) {
 
 /** Runs `fn` once the page's own entries are given back – before navigating elsewhere. */
 export function leaveInPage(fn: () => void) {
-  const depth = inPageDepth();
+  const depth = leaveDepth();
   if (depth === 0) {
     fn();
     return;
@@ -39,5 +66,5 @@ export function leaveInPage(fn: () => void) {
 
 /** Back to the page below this one, past the page's own entries. */
 export function backOutOfPage() {
-  window.history.go(-(inPageDepth() + 1));
+  window.history.go(-(leaveDepth() + 1));
 }
