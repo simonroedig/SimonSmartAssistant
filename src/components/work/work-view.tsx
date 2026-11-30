@@ -14,6 +14,7 @@ import {
   addDays,
   type DayKey,
   diffInDays,
+  formatDayMonthNumeric,
   formatDayMonthShort,
   formatTime,
   formatWeekdayShort,
@@ -120,12 +121,13 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
               // The newest week is open (and the one of a day opened from the planner); any
               // other opens on a tap – and each folds away again.
               const open = (week.week === weeks[0] || week.week === focusWeek) !== toggled.includes(week.week);
-              const dates = `${formatDayMonthShort(fromDayKey(week.week))} – ${formatDayMonthShort(fromDayKey(addDays(week.week, 6)))}`;
+              const dates = `${formatDayMonthNumeric(fromDayKey(week.week))} – ${formatDayMonthNumeric(fromDayKey(addDays(week.week, 6)))}`;
               return (
                 <Card
                   key={week.week}
                   id={`week-${week.week}`}
-                  className={cn("scroll-mt-4 px-2", open ? "pt-2 pb-2" : "py-1")}
+                  // Clipped: the header's highlight runs to the card's own rounded edge.
+                  className={cn("scroll-mt-4 overflow-hidden", open && "pb-2")}
                 >
                   <h2>
                     <button
@@ -136,7 +138,7 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
                           list.includes(week.week) ? list.filter((w) => w !== week.week) : [...list, week.week],
                         )
                       }
-                      className="flex min-h-12 w-full items-center gap-2 rounded-2xl pr-3 pl-1.5 text-left transition-colors hover:bg-surface-hover active:bg-surface-hover"
+                      className="flex min-h-14 w-full items-center gap-2 pr-5 pl-3.5 text-left transition-colors hover:bg-surface-hover active:bg-surface-hover"
                     >
                       <ChevronRight
                         className={cn(
@@ -144,7 +146,7 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
                           open && "rotate-90",
                         )}
                       />
-                      <span className="font-semibold">Week {isoWeek(week.week)}</span>
+                      <span className="shrink-0 font-semibold whitespace-nowrap">Week {isoWeek(week.week)}</span>
                       <span className="min-w-0 truncate text-sm text-faint">{dates}</span>
                       <span className="ml-auto flex shrink-0 items-center gap-2">
                         {!open && week.balance !== null && (
@@ -173,7 +175,7 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
                         type="button"
                         onClick={() => setTargetWeek(week.week)}
                         aria-label={`Week ${isoWeek(week.week)}: hours it should have`}
-                        className="mx-1 flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm transition-colors hover:bg-surface-hover active:bg-surface-hover"
+                        className="mx-3 flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm transition-colors hover:bg-surface-hover active:bg-surface-hover"
                       >
                         {week.target === null ? (
                           <span className="flex items-center gap-1.5 text-faint">
@@ -193,7 +195,7 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
                           </>
                         )}
                       </button>
-                      <ul className="mt-1 flex flex-col">
+                      <ul className="mt-1 flex flex-col px-2">
                         {week.days
                           // The working week always; a weekend day when it had work (or is today).
                           .filter((d, i) => i < 5 || d.work || d.day === today)

@@ -100,6 +100,11 @@ export function formatDayMonthShort(date: Date): string {
   return `${date.getDate()} ${monthShortFormat.format(date).replace(".", "")}`;
 }
 
+/** "06.10." – a day and month in the least room. */
+export function formatDayMonthNumeric(date: Date): string {
+  return `${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}.`;
+}
+
 /** "6 October 2026" */
 export function formatDayMonthYear(date: Date): string {
   return `${formatDayMonth(date)} ${date.getFullYear()}`;
