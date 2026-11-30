@@ -4,6 +4,7 @@ import { Minus, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { STAMP } from "./clock-bar";
 import { CHIP, CHIP_IDLE, CHIP_ON } from "@/components/ui/chip";
 import { Input, Label } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
@@ -196,7 +197,8 @@ function DayForm({ day, work, onClose }: { day: DayKey; work: WorkDay | null; on
                   <span className="flex-1 text-sm text-muted">Still clocked in</span>
                   <Button
                     size="sm"
-                    className={TONE_STYLES.rose.solid}
+                    variant="ghost"
+                    className={STAMP.out}
                     onClick={() => setRow(i, { end: Math.max(row.start + 5, minutesSince(day, new Date())) })}
                   >
                     End now
@@ -229,7 +231,7 @@ function DayForm({ day, work, onClose }: { day: DayKey; work: WorkDay | null; on
                 type="button"
                 aria-pressed={breakMinutes === minutes}
                 onClick={() => setBreakMinutes(minutes)}
-                className={cn(CHIP, breakMinutes === minutes ? cn(CHIP_ON, TONE_STYLES.yellow.soft) : CHIP_IDLE)}
+                className={cn(CHIP, breakMinutes === minutes ? cn(CHIP_ON, TONE_STYLES.emerald.soft) : CHIP_IDLE)}
               >
                 {minutes === 0 ? "None" : `${minutes} min`}
               </button>
@@ -316,7 +318,7 @@ function TargetForm({ week, target, onClose }: { week: DayKey; target: number | 
               type="button"
               aria-pressed={minutes === hours * 60}
               onClick={() => setText(String(hours))}
-              className={cn(CHIP, minutes === hours * 60 ? cn(CHIP_ON, TONE_STYLES.yellow.soft) : CHIP_IDLE)}
+              className={cn(CHIP, minutes === hours * 60 ? cn(CHIP_ON, TONE_STYLES.emerald.soft) : CHIP_IDLE)}
             >
               {hours} h
             </button>

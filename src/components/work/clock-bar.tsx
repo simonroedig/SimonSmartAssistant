@@ -12,12 +12,18 @@ import { useNow } from "@/hooks/use-now";
 import { useToday } from "@/hooks/use-today";
 import { useSettings } from "@/data/settings";
 import { type DayKey, formatTime, formatWeekdayShort, startOfWeek } from "@/lib/date";
-import { TONE_STYLES } from "@/lib/tones";
+import { TOAST_TONE, TONE_STYLES } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 import { formatHours, isDayOff, openSession, sessionDay, workDays } from "@/lib/work-time";
 
 /** Clocked in this long, it was probably forgotten: amber, and a look at the day instead. */
 const FORGOTTEN_MINUTES = 14 * 60;
+
+/** The stamp: tinted, not loud – green clocks in, red clocks out. */
+export const STAMP = {
+  in: "bg-emerald-500/16 text-emerald-700 ring-1 ring-emerald-500/30 ring-inset dark:bg-emerald-400/14 dark:text-emerald-300",
+  out: "bg-rose-500/14 text-rose-600 ring-1 ring-rose-500/30 ring-inset dark:bg-rose-400/14 dark:text-rose-300",
+};
 
 /** The overview of a day's week, opened at that day. */
 export function workHref(day?: string) {
@@ -26,7 +32,7 @@ export function workHref(day?: string) {
 
 /**
  * Clocking in and out, right on Home – as tall as the search. The left part says how
- * the day goes and opens the overview; the button stamps (yellow in, red out), with a
+ * the day goes and opens the overview; the button stamps (a calm green in, a calm red out), with a
  * wave across the bar and an "Undo" for a slip.
  */
 export function ClockBar({ className }: { className?: string }) {
@@ -56,12 +62,15 @@ export function ClockBar({ className }: { className?: string }) {
       toast(`Clocked out at ${formatTime(at)}`, {
         description: `${formatHours(todayWork?.minutes ?? runningMinutes)} today`,
         action: { label: "Undo", onClick: () => clockOut.mutate({ id: running.id, at: null }) },
+        // Undoes the red one: red.
+        classNames: { toast: TOAST_TONE.rose },
       });
     } else {
       const id = newId();
       clockIn.mutate({ id, at: at.toISOString() });
       toast(`Clocked in at ${formatTime(at)}`, {
         action: { label: "Undo", onClick: () => saveDay.mutate({ remove: [id], rows: [] }) },
+        classNames: { toast: TOAST_TONE.emerald },
       });
     }
     setWave({ key: at.getTime(), in: !running });
@@ -75,8 +84,8 @@ export function ClockBar({ className }: { className?: string }) {
     ) : (
       <>
         <span className="relative mr-0.5 flex size-2.5 shrink-0">
-          <span className="absolute inset-0 animate-ping rounded-full bg-rose-500/60 dark:bg-rose-300/60" />
-          <span className="relative size-2.5 rounded-full bg-rose-500 dark:bg-rose-300" />
+          <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500/60 dark:bg-emerald-300/60" />
+          <span className="relative size-2.5 rounded-full bg-emerald-500 dark:bg-emerald-300" />
         </span>
         <span className="font-semibold tabular">{formatHours(todayWork?.minutes ?? runningMinutes)}</span>
         <span className="truncate text-faint">today · since {since ? formatTime(since) : ""}</span>
@@ -84,7 +93,7 @@ export function ClockBar({ className }: { className?: string }) {
     )
   ) : (
     <>
-      <Timer className={cn("size-[18px] shrink-0", TONE_STYLES.yellow.text)} />
+      <Timer className={cn("size-[18px] shrink-0", TONE_STYLES.emerald.text)} />
       {todayWork ? (
         <span className="truncate">
           <span className="font-semibold tabular">{formatHours(todayWork.minutes)}</span>
@@ -120,7 +129,7 @@ export function ClockBar({ className }: { className?: string }) {
             aria-hidden
             className={cn(
               "pointer-events-none absolute top-1/2 right-12 size-[40rem] translate-x-1/2 -translate-y-1/2 rounded-full",
-              wave.in ? "bg-yellow-400/35 dark:bg-yellow-300/25" : "bg-rose-500/30 dark:bg-rose-300/22",
+              wave.in ? "bg-emerald-500/25 dark:bg-emerald-300/18" : "bg-rose-500/22 dark:bg-rose-300/16",
             )}
             initial={{ scale: 0, opacity: 1 }}
             animate={{ scale: 1, opacity: 0 }}
@@ -165,7 +174,7 @@ export function ClockBar({ className }: { className?: string }) {
           transition={{ type: "spring", stiffness: 600, damping: 18 }}
           className={cn(
             "ui-action relative mr-1 h-10 min-w-[6.5rem] rounded-xl px-4 text-sm font-semibold transition-colors disabled:opacity-45",
-            running ? TONE_STYLES.rose.solid : TONE_STYLES.yellow.solid,
+            running ? STAMP.out : STAMP.in,
           )}
         >
           {running ? "Clock out" : "Clock in"}
@@ -190,8 +199,8 @@ export function WorkDayChip({ day, className }: { day: DayKey; className?: strin
       className={cn(
         "flex h-8 w-fit items-center gap-1.5 rounded-full px-3 text-[0.82rem] font-medium",
         work.running
-          ? cn(TONE_STYLES.rose.soft, TONE_STYLES.rose.text)
-          : cn(TONE_STYLES.yellow.soft, TONE_STYLES.yellow.text),
+          ? cn(TONE_STYLES.emerald.soft, TONE_STYLES.emerald.text)
+          : cn(TONE_STYLES.emerald.soft, TONE_STYLES.emerald.text),
         className,
       )}
     >

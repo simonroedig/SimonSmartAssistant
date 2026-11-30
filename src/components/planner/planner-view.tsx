@@ -309,7 +309,7 @@ export function PlannerView({
             className="max-md:size-9 max-md:rounded-xl"
             onClick={() => router.push(workHref())}
           >
-            <Timer className="text-yellow-600 dark:text-yellow-300" />
+            <Timer className="text-emerald-600 dark:text-emerald-300" />
           </Button>
           <Button
             variant="secondary"

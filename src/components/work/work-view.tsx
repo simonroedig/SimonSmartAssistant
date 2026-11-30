@@ -273,7 +273,7 @@ function DayRow({
           {work ? (
             <>
               {formatTime(work.start)} –{" "}
-              {work.end ? formatTime(work.end) : <span className="text-rose-500 dark:text-rose-300">now</span>}
+              {work.end ? formatTime(work.end) : <span className="text-emerald-600 dark:text-emerald-300">now</span>}
               {work.breakMinutes > 0 && <> · break {formatHours(work.breakMinutes)}</>}
             </>
           ) : null}
@@ -287,7 +287,9 @@ function DayRow({
           <span
             className={cn(
               "block h-full rounded-full",
-              work.running ? "bg-rose-500/70 dark:bg-rose-300/70" : TONE_STYLES.yellow.solid,
+              work.running
+                ? "animate-pulse bg-emerald-500/70 dark:bg-emerald-300/70"
+                : "bg-emerald-500/75 dark:bg-emerald-300/75",
             )}
             style={{ width: `${Math.min(100, (work.minutes / BAR_FULL) * 100)}%` }}
           />
