@@ -41,10 +41,54 @@ const PAIR_ITEMS: NavItem[][] = PHONE_PAIRS.map((pair) => pair.map(moreItem));
  * The corners of a small one's highlight: towards the bar's edge as round as the big ones'
  * (so they run alike with the bar), towards the middle less. Left pair, right pair – top, bottom.
  */
+const R = "var(--pill-radius)";
+const r = "0.5rem";
 const PAIR_CORNERS = [
-  ["rounded-[var(--pill-radius)_0.5rem_0.5rem_0.5rem]", "rounded-[0.5rem_0.5rem_0.5rem_var(--pill-radius)]"],
-  ["rounded-[0.5rem_var(--pill-radius)_0.5rem_0.5rem]", "rounded-[0.5rem_0.5rem_var(--pill-radius)_0.5rem]"],
+  [`${R} ${r} ${r} ${r}`, `${r} ${r} ${r} ${R}`],
+  [`${r} ${R} ${r} ${r}`, `${r} ${r} ${R} ${r}`],
 ];
+const PAIR_WIDTH = "2.5rem";
+
+/**
+ * All at once: one highlight for all nine, placed from the bar's layout (pairs 2.5rem
+ * wide at both ends, the big ones sharing the rest) – so it glides from the one you were
+ * on in the right direction, into a small one and out again, and is right from the start.
+ */
+function AllPill({ items, isCurrent }: { items: NavItem[]; isCurrent: (href: string) => boolean }) {
+  const index = items.findIndex((item) => isCurrent(item.href));
+  const side = PAIR_ITEMS.findIndex((pair) => pair.some((item) => isCurrent(item.href)));
+  const half = side < 0 ? -1 : PAIR_ITEMS[side].findIndex((item) => isCurrent(item.href));
+  const current = index >= 0 ? items[index] : side >= 0 ? PAIR_ITEMS[side][half] : items[0];
+  const big = `((100% - 2 * ${PAIR_WIDTH}) / ${items.length})`;
+  const place: React.CSSProperties =
+    side >= 0
+      ? {
+          left: side === 0 ? 0 : `calc(100% - ${PAIR_WIDTH})`,
+          width: PAIR_WIDTH,
+          // Two halves around a 1px line.
+          top: half === 0 ? 0 : "calc(50% + 0.5px)",
+          height: "calc(50% - 0.5px)",
+          borderRadius: PAIR_CORNERS[side][half],
+        }
+      : {
+          left: `calc(${PAIR_WIDTH} + ${Math.max(0, index)} * ${big})`,
+          width: `calc(${big})`,
+          top: 0,
+          height: "100%",
+          borderRadius: R,
+        };
+  return (
+    <span
+      aria-hidden="true"
+      style={place}
+      className={cn(
+        "ui-pill pointer-events-none absolute transition-[left,top,width,height,border-radius,opacity,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+        TONE_STYLES[current.tone].soft,
+        index < 0 && side < 0 && "opacity-0",
+      )}
+    />
+  );
+}
 /** A pair's box (boxed): its corners the same way – round towards the bar's edge. */
 const PAIR_BOX = [
   "rounded-[var(--pill-radius)_0.5rem_0.5rem_var(--pill-radius)]",
@@ -312,7 +356,7 @@ function TabLink({
 }
 
 /** All at once: one of the small ones at the bar's ends – an icon only, its name for screen readers. */
-function PairLink({ item, active, onNavigate, corners }: LinkProps & { corners: string }) {
+function PairLink({ item, active, onNavigate }: LinkProps) {
   const tone = TONE_STYLES[item.tone];
   const hint = useNavHint(item.href);
   return (
@@ -323,11 +367,7 @@ function PairLink({ item, active, onNavigate, corners }: LinkProps & { corners: 
       aria-description={navHintText(hint)}
       title={item.label}
       onClick={() => onNavigate(item.href)}
-      className={cn(
-        "relative grid flex-1 place-items-center transition-colors active:scale-95",
-        corners,
-        active && cn("ui-pill", tone.soft),
-      )}
+      className="relative grid flex-1 place-items-center transition-colors active:scale-95"
     >
       <NavIcon
         item={item}
@@ -385,19 +425,29 @@ function BottomNav({
     );
   const tabs = (list: NavItem[]) => <div className="relative flex w-1/2 shrink-0 snap-start">{links(list)}</div>;
 
-  const pair = (list: NavItem[], side: number) => (
-    <div
-      data-pair={pairs}
-      className={cn("flex w-10 shrink-0 flex-col", pairs === "boxed" && cn("bg-fg/5", PAIR_BOX[side]))}
-    >
-      {list.map((item, i) => (
-        <Fragment key={item.href}>
-          {i > 0 && <span aria-hidden="true" className="mx-2.5 h-px shrink-0 bg-line" />}
-          <PairLink item={item} active={isCurrent(item.href)} onNavigate={onNavigate} corners={PAIR_CORNERS[side][i]} />
-        </Fragment>
-      ))}
-    </div>
-  );
+  const pair = (list: NavItem[], side: number) => {
+    // One of them picked: its highlight separates them already – the line steps aside.
+    const picked = list.some((item) => isCurrent(item.href));
+    return (
+      <div
+        data-pair={pairs}
+        className={cn("flex w-10 shrink-0 flex-col", pairs === "boxed" && cn("bg-fg/5", PAIR_BOX[side]))}
+      >
+        {list.map((item, i) => (
+          <Fragment key={item.href}>
+            {i > 0 && (
+              <span
+                aria-hidden="true"
+                data-pair-line
+                className={cn("mx-2.5 h-px shrink-0 bg-line transition-opacity duration-200", picked && "opacity-0")}
+              />
+            )}
+            <PairLink item={item} active={isCurrent(item.href)} onNavigate={onNavigate} />
+          </Fragment>
+        ))}
+      </div>
+    );
+  };
 
   return (
     <nav
@@ -416,14 +466,12 @@ function BottomNav({
     >
       {layout === "all" ? (
         // All at once: the second page's four as small pairs at both ends – nothing to swipe.
-        <>
+        <div className="relative flex flex-1">
+          <AllPill items={items} isCurrent={isCurrent} />
           {pair(PAIR_ITEMS[0], 0)}
-          <div className="relative flex flex-1">
-            <SlidingPill index={items.findIndex((item) => isCurrent(item.href))} items={items} axis="x" />
-            {links(items)}
-          </div>
+          <div className="flex flex-1">{links(items)}</div>
           {pair(PAIR_ITEMS[1], 1)}
-        </>
+        </div>
       ) : (
         <PagedTabs pager={pager} items={items} isCurrent={isCurrent} tabs={tabs} />
       )}

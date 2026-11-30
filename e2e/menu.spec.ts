@@ -47,28 +47,28 @@ test("menu: the order of the phone's tab bar and of the side bar is set in Setti
   const phone = page.getByRole("group", { name: "Phone tab bar" });
 
   // Default: Shopping, Backlog | Home | Planner, Notes.
-  await expect.poll(() => labels(page, "last")).toEqual(["Shopping", "Backlog", "Home", "Planner", "Notes"]);
+  await expect.poll(() => labels(page, "last")).toEqual(["Shop", "Backlog", "Home", "Planner", "Notes"]);
 
   // Tap two to swap them.
-  await phone.getByRole("button", { name: "Shopping" }).click();
-  await expect(phone.getByRole("button", { name: "Shopping" })).toHaveAttribute("aria-pressed", "true");
+  await phone.getByRole("button", { name: "Shop" }).click();
+  await expect(phone.getByRole("button", { name: "Shop" })).toHaveAttribute("aria-pressed", "true");
   await saved(page, () => phone.getByRole("button", { name: "Notes" }).click());
-  await expect.poll(() => labels(page, "last")).toEqual(["Notes", "Backlog", "Home", "Planner", "Shopping"]);
+  await expect.poll(() => labels(page, "last")).toEqual(["Notes", "Backlog", "Home", "Planner", "Shop"]);
 
   // The server already renders the new order (no jump while loading).
   const html = await (await page.request.get("/notes")).text();
   const tabbar = html.slice(html.indexOf("data-tabbar"));
-  expect(tabbar.indexOf(">Notes<")).toBeLessThan(tabbar.indexOf(">Shopping<"));
+  expect(tabbar.indexOf(">Notes<")).toBeLessThan(tabbar.indexOf(">Shop<"));
 
   // Home on the left.
   await saved(page, () => page.getByRole("radio", { name: "Home on the left" }).click());
-  await expect.poll(() => labels(page, "last")).toEqual(["Home", "Notes", "Backlog", "Planner", "Shopping"]);
+  await expect.poll(() => labels(page, "last")).toEqual(["Home", "Notes", "Backlog", "Planner", "Shop"]);
   await saved(page, () => page.getByRole("radio", { name: "Home in the middle" }).click());
 
   // Back to the default.
   await phone.getByRole("button", { name: "Notes" }).click();
-  await saved(page, () => phone.getByRole("button", { name: "Shopping" }).click());
-  await expect.poll(() => labels(page, "last")).toEqual(["Shopping", "Backlog", "Home", "Planner", "Notes"]);
+  await saved(page, () => phone.getByRole("button", { name: "Shop" }).click());
+  await expect.poll(() => labels(page, "last")).toEqual(["Shop", "Backlog", "Home", "Planner", "Notes"]);
 
   // Attached to the screen edges, then floating again (as wide as the cards) – the
   // phone's choice leaves the side bar of PC and wall display alone.
@@ -90,12 +90,12 @@ test("menu: the order of the phone's tab bar and of the side bar is set in Setti
   await saved(page, () => rail.getByRole("button", { name: "Weather" }).click());
   await expect
     .poll(() => labels(page, "first"))
-    .toEqual(["Home", "Weather", "Shopping", "Backlog", "Notes", "Planner", "Media", "Mind", "Settings"]);
+    .toEqual(["Home", "Weather", "Shop", "Backlog", "Notes", "Planner", "Media", "Mind", "Settings"]);
   await rail.getByRole("button", { name: "Weather" }).click();
   await saved(page, () => rail.getByRole("button", { name: "Planner" }).click());
   await expect
     .poll(() => labels(page, "first"))
-    .toEqual(["Home", "Planner", "Shopping", "Backlog", "Notes", "Weather", "Media", "Mind", "Settings"]);
+    .toEqual(["Home", "Planner", "Shop", "Backlog", "Notes", "Weather", "Media", "Mind", "Settings"]);
 });
 
 test("menu: the phone's tab bar swipes to Media, Weather and Settings; Home has the daily briefing up top", async ({
@@ -150,7 +150,7 @@ test("menu: all at once – Media, Mind, Weather and Settings small at both ends
     await expect(bar).toHaveAttribute("data-layout", "all");
     await expect(bar.locator("[data-tab-pages]")).toHaveCount(0);
     // All nine in view, the bar no higher than with two pages.
-    for (const name of ["Media", "Mind", "Shopping", "Backlog", "Home", "Planner", "Notes", "Weather", "Settings"]) {
+    for (const name of ["Media", "Mind", "Shop", "Backlog", "Home", "Planner", "Notes", "Weather", "Settings"]) {
       const b = (await bar.getByRole("link", { name, exact: true }).boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(390);
@@ -170,10 +170,20 @@ test("menu: all at once – Media, Mind, Weather and Settings small at both ends
     await expect(page).toHaveURL(/\/mind$/);
     const mind = bar.getByRole("link", { name: "Mind", exact: true });
     await expect(mind).toHaveAttribute("aria-current", "page");
-    await expect(mind).toHaveClass(/ui-pill/);
+    // One highlight for all nine: it sits on the small one (and its line steps aside)…
+    const pill = bar.locator(".ui-pill");
+    await expect(pill).toHaveCount(1);
+    const on = async (name: string) => {
+      const [p, l] = [(await pill.boundingBox())!, (await bar.getByRole("link", { name, exact: true }).boundingBox())!];
+      return Math.abs(p.x - l.x) < 1 && Math.abs(p.y - l.y) < 1 && Math.abs(p.width - l.width) < 1;
+    };
+    await expect.poll(() => on("Mind")).toBe(true);
+    await expect(bar.locator("[data-pair-line]").first()).toHaveCSS("opacity", "0");
+    // …and glides from there to a big one.
     await bar.getByRole("link", { name: "Planner", exact: true }).click();
     await expect(page).toHaveURL(/\/planner$/);
-    await expect(mind).not.toHaveClass(/ui-pill/);
+    await expect.poll(() => on("Planner")).toBe(true);
+    await expect(bar.locator("[data-pair-line]").first()).toHaveCSS("opacity", "1");
   } finally {
     await openSettings(page);
     await saved(page, () => layout.getByRole("radio", { name: "Two pages" }).click());

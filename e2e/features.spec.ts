@@ -182,7 +182,7 @@ test("navigation behaves like an app: back from any section leads home", async (
   await page.goto("/");
   await expect(page.getByText(/^Week \d+$/)).toBeVisible();
   const tabs = page.getByRole("navigation", { name: "Main" }).last();
-  await tabs.getByRole("link", { name: "Shopping" }).click();
+  await tabs.getByRole("link", { name: "Shop", exact: true }).click();
   await expect(page).toHaveURL(/\/shopping$/);
   await tabs.getByRole("link", { name: "Backlog" }).click();
   await expect(page).toHaveURL(/\/todos$/);

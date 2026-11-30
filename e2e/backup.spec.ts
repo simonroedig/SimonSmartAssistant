@@ -78,12 +78,14 @@ test("menu icons: a quiet count – always or from the chosen number on – and 
     await page.getByRole("button", { name: "Add item" }).click();
     await expect(page.getByText(name)).toBeVisible();
   }
-  const shopping = menu(page).getByRole("link", { name: "Shopping" });
+  const shopping = menu(page).getByRole("link", { name: "Shop", exact: true });
   await expect(shopping.locator('[data-hint="count"]')).toHaveAttribute("data-count", /^\d+\+?$/);
   // Off: no number.
   await openSettings(page);
   await pickCount(page, "Shopping count", "Off");
-  await expect(menu(page).getByRole("link", { name: "Shopping" }).locator('[data-hint="count"]')).toHaveCount(0);
+  await expect(menu(page).getByRole("link", { name: "Shop", exact: true }).locator('[data-hint="count"]')).toHaveCount(
+    0,
+  );
 
   // Backlog: a starred item shows as a small star on the icon.
   await page.goto("/todos");
@@ -99,14 +101,12 @@ test("menu icons: a quiet count – always or from the chosen number on – and 
   // Always: the number is there whatever it is – 0 too.
   await openSettings(page);
   await pickCount(page, "Shopping count", "Always");
-  await expect(menu(page).getByRole("link", { name: "Shopping" }).locator('[data-hint="count"]')).toHaveAttribute(
-    "data-count",
-    /^\d\+?$/,
-  );
+  await expect(
+    menu(page).getByRole("link", { name: "Shop", exact: true }).locator('[data-hint="count"]'),
+  ).toHaveAttribute("data-count", /^\d\+?$/);
   // Back to the default: from 1 on.
   await pickCount(page, "Shopping count", "1+");
-  await expect(menu(page).getByRole("link", { name: "Shopping" }).locator('[data-hint="count"]')).toHaveAttribute(
-    "data-count",
-    /^[1-9]\+?$/,
-  );
+  await expect(
+    menu(page).getByRole("link", { name: "Shop", exact: true }).locator('[data-hint="count"]'),
+  ).toHaveAttribute("data-count", /^[1-9]\+?$/);
 });

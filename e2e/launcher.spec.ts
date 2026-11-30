@@ -106,7 +106,7 @@ test("launcher: Home switches to the apps; open, search and come back with the h
   await expect.poll(async () => (await sent(page)).find((m) => m.type === "search")?.query).toBe("Wetter München");
 
   // Home stays switched to the apps: away to another section and back lands in the apps again.
-  await tabs.getByRole("link", { name: "Shopping" }).click();
+  await tabs.getByRole("link", { name: "Shop", exact: true }).click();
   await expect(page).toHaveURL(/\/shopping$/);
   await expect(tabs.getByRole("link", { name: "Apps" })).toBeVisible();
   await tabs.getByRole("link", { name: "Apps" }).click();
@@ -365,7 +365,11 @@ test("launcher: blocked sections – switched on from the built-in ones, how, an
   await expect(row("YouTube · Shorts")).not.toContainText("Off");
   await expect
     .poll(async () => (await onPhone()).find((s) => s.name === "Spotlight"))
-    .toMatchObject({ package: "com.snapchat.android", markers: ["id:spotlight_container", "id:upp-subscriber-count"], action: "home" });
+    .toMatchObject({
+      package: "com.snapchat.android",
+      markers: ["id:spotlight_container", "id:upp-subscriber-count"],
+      action: "home",
+    });
   expect((await onPhone()).find((s) => s.name === "Shorts")?.markers.length).toBeGreaterThan(0);
 
   // How: going back, or closing.

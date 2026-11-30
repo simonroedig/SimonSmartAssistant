@@ -20,7 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "Planner", short_name: "Planner", url: "/planner" },
-      { name: "Shopping list", short_name: "Shopping", url: "/shopping" },
+      { name: "Shopping list", short_name: "Shop", url: "/shopping" },
       { name: "Backlog", short_name: "Backlog", url: "/todos" },
     ],
   };
