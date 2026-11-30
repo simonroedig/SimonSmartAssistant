@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatBalance,
   formatHours,
+  isDayOff,
   openSession,
   parseHours,
   recentWeeks,
@@ -116,5 +117,13 @@ describe("work time", () => {
     const [s] = rowsToSessions("2026-10-25", [{ start: 60, end: 300 }], 0)!;
     expect(new Date(s.started_at).getHours()).toBe(1);
     expect(new Date(s.ended_at!).getHours()).toBe(5);
+  });
+
+  it("knows the days surely off: weekends and public holidays, not half days", () => {
+    expect(isDayOff("2026-12-05", "BY")).toBe(true); // Saturday
+    expect(isDayOff("2026-12-25", "BY")).toBe(true); // Christmas
+    expect(isDayOff("2026-12-24", "BY")).toBe(false); // Christmas Eve: often half, so shown
+    expect(isDayOff("2026-11-18", "BY")).toBe(false); // Repentance Day: a workday in Bavaria
+    expect(isDayOff("2026-12-01", "BY")).toBe(false);
   });
 });

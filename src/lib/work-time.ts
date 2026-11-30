@@ -4,7 +4,8 @@
  * and a break forgotten to clock is taken off as minutes.
  */
 
-import { addDays, type DayKey, fromDayKey, startOfWeek, toDayKey } from "./date";
+import { addDays, type DayKey, fromDayKey, startOfWeek, toDayKey, weekdayIndex } from "./date";
+import { calendarDayOf, type HolidayRegion } from "./holidays";
 
 export type WorkSession = {
   id: string;
@@ -185,4 +186,9 @@ export function sessionsToRows(day: DayKey, sessions: readonly WorkSession[]): W
 function diffDays(date: Date, midnight: Date): number {
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
   return Math.round((day.getTime() - midnight.getTime()) / 86_400_000);
+}
+
+/** Surely not a workday: a weekend, or a public holiday off in that state (a half day isn't). */
+export function isDayOff(day: DayKey, region: HolidayRegion): boolean {
+  return weekdayIndex(day) >= 5 || calendarDayOf(day, region)?.work === "off";
 }

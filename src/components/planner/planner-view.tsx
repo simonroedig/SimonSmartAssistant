@@ -230,7 +230,13 @@ export function PlannerView({
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={8} className="z-50 min-w-60 rounded-2xl p-1.5 glass-strong">
-          <MenuItem icon={<Timer />} label="Work time" onSelect={() => router.push(workHref(day))} />
+          {/* Not often needed here – on wide screens it has its own column anyway. */}
+          <MenuItem
+            icon={<ListTodo className="text-yellow-600 dark:text-yellow-300" />}
+            label="Plan from backlog"
+            // Once the menu has let go: a sheet opened from inside it would lose its focus.
+            onSelect={() => window.setTimeout(() => setBacklogOpen(true), 0)}
+          />
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <MenuItem
             icon={<ClipboardCopy />}
@@ -298,11 +304,12 @@ export function PlannerView({
           <Button
             variant="secondary"
             size="icon"
-            aria-label="Plan from backlog"
-            className="max-md:size-9 max-md:rounded-xl lg:hidden"
-            onClick={() => setBacklogOpen(true)}
+            aria-label="Work time"
+            title="Work time"
+            className="max-md:size-9 max-md:rounded-xl"
+            onClick={() => router.push(workHref())}
           >
-            <ListTodo className="text-yellow-600 dark:text-yellow-300" />
+            <Timer className="text-yellow-600 dark:text-yellow-300" />
           </Button>
           <Button
             variant="secondary"

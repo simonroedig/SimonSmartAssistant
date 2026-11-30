@@ -470,7 +470,8 @@ test("plan from backlog on the phone, and moving a block to another day", async 
   await page.waitForTimeout(300); // let the closed sheet give its history entry back
 
   await page.goto("/planner");
-  await page.getByRole("button", { name: "Plan from backlog" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Plan from backlog" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: `Plan "${title}"` })

@@ -2,7 +2,7 @@
 
 import { ChevronLeft, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PageBody, PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -73,10 +73,16 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
   const counted = list.filter((w) => w.balance !== null);
   const balance = counted.reduce((sum, w) => sum + (w.balance ?? 0), 0);
 
+  // Opened at a day of an earlier week: once there, as the weeks show – never again while
+  // looking around (a save or a change from elsewhere refetches them).
+  const scrolled = useRef(false);
+  const loaded = Boolean(sessions.data);
   useEffect(() => {
-    if (!focus || !sessions.data) return;
+    if (!focus || !loaded || scrolled.current || !today) return;
+    scrolled.current = true;
+    if (startOfWeek(focus) === startOfWeek(today)) return;
     document.getElementById(`week-${startOfWeek(focus)}`)?.scrollIntoView({ block: "start" });
-  }, [focus, sessions.data]);
+  }, [focus, loaded, today]);
 
   return (
     <div className="[touch-action:pan-y]" {...swipe}>

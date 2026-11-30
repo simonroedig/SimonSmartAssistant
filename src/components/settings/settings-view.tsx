@@ -138,6 +138,23 @@ export function SettingsView() {
             </Row>
           </Section>
 
+          <Section
+            icon={<Timer />}
+            title="Work time"
+            description="Clocking in and out on Home; the hours under Planner → Work time."
+          >
+            <Row
+              label="Hide on days off"
+              hint="Weekends and public holidays (your state's) – it stays while you're clocked in"
+            >
+              <Switch
+                checked={settings.planner.hideClockOnDaysOff}
+                onCheckedChange={(hideClockOnDaysOff) => setPlanner({ hideClockOnDaysOff })}
+                label="Hide clock-in on days off"
+              />
+            </Row>
+          </Section>
+
           <HolidaysSection />
           <BirthdaysSection />
           <BriefingSection />

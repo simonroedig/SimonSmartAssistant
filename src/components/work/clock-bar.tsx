@@ -10,10 +10,11 @@ import { newId } from "@/data/core";
 import { useClockIn, useClockOut, useSaveWorkDay, useWorkSessions } from "@/data/work";
 import { useNow } from "@/hooks/use-now";
 import { useToday } from "@/hooks/use-today";
+import { useSettings } from "@/data/settings";
 import { type DayKey, formatTime, formatWeekdayShort, startOfWeek } from "@/lib/date";
 import { TONE_STYLES } from "@/lib/tones";
 import { cn } from "@/lib/utils";
-import { formatHours, openSession, sessionDay, workDays } from "@/lib/work-time";
+import { formatHours, isDayOff, openSession, sessionDay, workDays } from "@/lib/work-time";
 
 /** Clocked in this long, it was probably forgotten: amber, and a look at the day instead. */
 const FORGOTTEN_MINUTES = 14 * 60;
@@ -45,6 +46,7 @@ export function ClockBar({ className }: { className?: string }) {
   const runningMinutes = running && now ? Math.floor((now.getTime() - Date.parse(running.started_at)) / 60_000) : 0;
   const forgotten = running !== null && runningMinutes >= FORGOTTEN_MINUTES;
   const since = running ? new Date(running.started_at) : null;
+  const { settings } = useSettings();
 
   const stamp = () => {
     if (!ready) return;
@@ -95,6 +97,12 @@ export function ClockBar({ className }: { className?: string }) {
       )}
     </>
   );
+
+  // A day surely off (weekend, public holiday – not a half day): out of the way, unless
+  // clocked in or worked on today anyway.
+  if (today && settings.planner.hideClockOnDaysOff && isDayOff(today, settings.calendar.region)) {
+    if (!sessions.data || (!running && !todayWork)) return null;
+  }
 
   return (
     <div

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { isDayOff } from "../src/lib/work-time";
 import { mockWeather } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -21,6 +22,15 @@ async function openWeek(page: Page, key: string) {
   if (await folded.isVisible()) await folded.click();
 }
 
+/** Settings → Work time → "Hide on days off". */
+async function hideOnDaysOff(page: Page, on: boolean) {
+  await page.goto("/settings");
+  const toggle = page.getByRole("switch", { name: "Hide clock-in on days off" });
+  await expect(toggle).toBeEnabled();
+  if ((await toggle.getAttribute("aria-checked")) !== String(on)) await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", String(on));
+}
+
 async function clearDay(page: Page, row: string) {
   await page.getByRole("button", { name: new RegExp(`^${row}:`) }).click();
   const sheet = page.getByRole("dialog");
@@ -33,6 +43,12 @@ async function clearDay(page: Page, row: string) {
 test("work time: clock in and out on Home, a day's times and a week's hours in the planner's overview", async ({
   page,
 }) => {
+  // A weekend or a public holiday: the bar steps aside there (by default) – shown for the test.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const dayOff = isDayOff(today, "BY");
+  if (dayOff) await hideOnDaysOff(page, false);
+
   await page.goto("/");
   const bar = page.locator("[data-clock]");
   // Left running by an earlier run? Out first.
@@ -57,7 +73,7 @@ test("work time: clock in and out on Home, a day's times and a week's hours in t
   await expect(page).toHaveURL(/\/planner\/work$/);
   await expect(page.locator("h1")).toHaveText("Work time");
 
-  // A day of last week, typed in afterwards: 09:00 – 13:00 and a break not clocked.
+  // A day of last week, typed in afterwards: 08:00 – 17:00 to start with, and a break not clocked.
   const monday = lastMonday();
   await page.getByRole("button", { name: "Show earlier weeks" }).waitFor();
   await openWeek(page, monday.key);
@@ -65,17 +81,17 @@ test("work time: clock in and out on Home, a day's times and a week's hours in t
   await page.getByRole("button", { name: new RegExp(`^${monday.row}:`) }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("button", { name: "Add the day's time" }).click();
-  await expect(sheet.getByRole("button", { name: "From: 09:00" })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "To: 13:00" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "From: 08:00" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "To: 17:00" })).toBeVisible();
   await sheet.getByRole("button", { name: "30 min" }).click();
-  await expect(sheet).toContainText("Worked 3:30 h");
+  await expect(sheet).toContainText("Worked 8:30 h");
   // A stretch ending before it starts: said in amber, never saved.
   await sheet.getByRole("button", { name: "Add a stretch" }).click();
   await sheet.getByRole("button", { name: "Remove stretch 2" }).click();
   await sheet.getByRole("button", { name: "Done" }).click();
   await expect(sheet).toBeHidden();
-  const row = page.getByRole("button", { name: new RegExp(`^${monday.row}: 3:30 h`) });
-  await expect(row).toContainText("09:00 – 13:00 · break 0:30 h");
+  const row = page.getByRole("button", { name: new RegExp(`^${monday.row}: 8:30 h`) });
+  await expect(row).toContainText("08:00 – 17:00 · break 0:30 h");
 
   // The week's own hours: the difference shows, as a balance at the top too.
   const week = page.locator(`#week-${monday.key}`);
@@ -84,12 +100,12 @@ test("work time: clock in and out on Home, a day's times and a week's hours in t
   await target.getByRole("button", { name: "8 h", exact: true }).click();
   await target.getByRole("button", { name: "Done" }).click();
   await expect(week).toContainText("of 8:00 h");
-  await expect(week).toContainText("−4:30 h");
+  await expect(week).toContainText("+0:30 h");
   await expect(page.getByText("Balance")).toBeVisible();
 
   // The planner's day shows it, and leads back here, to that day.
   await page.goto(`/planner?day=${monday.key}`);
-  await page.getByRole("link", { name: /Worked 3:30 h/ }).click();
+  await page.getByRole("link", { name: /Worked 8:30 h/ }).click();
   await expect(page).toHaveURL(new RegExp(`/planner/work\\?day=${monday.key}$`));
   await page.getByRole("button", { name: "Back to the planner" }).click();
   await expect(page).toHaveURL(/\/planner(\?|$)/);
@@ -106,4 +122,6 @@ test("work time: clock in and out on Home, a day's times and a week's hours in t
   await expect(week.getByText("Hours it should have")).toBeVisible();
   await page.goto("/planner/work");
   await expect(week).toContainText("No time");
+
+  if (dayOff) await hideOnDaysOff(page, true);
 });

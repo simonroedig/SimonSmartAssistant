@@ -121,8 +121,10 @@ function DayForm({ day, work, onClose }: { day: DayKey; work: WorkDay | null; on
   const addRow = () =>
     setRows((list) => {
       const last = list[list.length - 1];
-      const start = last ? Math.min((last.end ?? last.start + 60) + 30, 2 * MINUTES_PER_DAY - 60) : 9 * 60;
-      return [...list, { start, end: start + 4 * 60 }];
+      // A day typed in afterwards: a usual one, 08:00 – 17:00. Another stretch: half an hour after the last.
+      if (!last) return [{ start: 8 * 60, end: 17 * 60 }];
+      const start = Math.min((last.end ?? last.start + 60) + 30, MINUTES_PER_DAY - 60);
+      return [...list, { start, end: start + 60 }];
     });
 
   return (
