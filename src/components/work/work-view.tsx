@@ -14,7 +14,6 @@ import {
   addDays,
   type DayKey,
   diffInDays,
-  formatDayMonthNumeric,
   formatDayMonthShort,
   formatTime,
   formatWeekdayShort,
@@ -121,7 +120,7 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
               // The newest week is open (and the one of a day opened from the planner); any
               // other opens on a tap – and each folds away again.
               const open = (week.week === weeks[0] || week.week === focusWeek) !== toggled.includes(week.week);
-              const dates = `${formatDayMonthNumeric(fromDayKey(week.week))} – ${formatDayMonthNumeric(fromDayKey(addDays(week.week, 6)))}`;
+              const dates = `${formatDayMonthShort(fromDayKey(week.week))} – ${formatDayMonthShort(fromDayKey(addDays(week.week, 6)))}`;
               return (
                 <Card
                   key={week.week}
@@ -146,7 +145,11 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
                           open && "rotate-90",
                         )}
                       />
-                      <span className="shrink-0 font-semibold whitespace-nowrap">Week {isoWeek(week.week)}</span>
+                      <span className="shrink-0 font-semibold whitespace-nowrap">
+                        {/* Folded, beside its balance and hours: short. Open, there's room. */}
+                        {open ? "Week " : "W"}
+                        {isoWeek(week.week)}
+                      </span>
                       <span className="min-w-0 truncate text-sm text-faint">{dates}</span>
                       <span className="ml-auto flex shrink-0 items-center gap-2">
                         {!open && week.balance !== null && (

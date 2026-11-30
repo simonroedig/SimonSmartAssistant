@@ -18,7 +18,7 @@ function lastMonday() {
 
 /** A week folded away: opened here. */
 async function openWeek(page: Page, key: string) {
-  const header = page.locator(`#week-${key}`).getByRole("button", { name: /^Week \d+ / });
+  const header = page.locator(`#week-${key}`).getByRole("button", { name: /^W(eek )?\d+ / });
   if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
   await expect(header).toHaveAttribute("aria-expanded", "true");
 }
@@ -121,9 +121,9 @@ test("work time: clock in and out on Home, a day's times and a week's hours in t
   const thisWeek = page
     .locator("[id^=week-]")
     .first()
-    .getByRole("button", { name: /^Week \d+ / });
+    .getByRole("button", { name: /^W(eek )?\d+ / });
   await expect(thisWeek).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator(`#week-${monday.key}`).getByRole("button", { name: /^Week \d+ / })).toHaveAttribute(
+  await expect(page.locator(`#week-${monday.key}`).getByRole("button", { name: /^W(eek )?\d+ / })).toHaveAttribute(
     "aria-expanded",
     "false",
   );
