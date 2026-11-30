@@ -1,5 +1,6 @@
 "use client";
 
+import { useLongPress } from "@/hooks/use-long-press";
 import { Pencil, Play } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import type { MindItem } from "@/data/core";
@@ -104,7 +105,7 @@ export function ReminderCard({
           ref={box}
           // Only up and down here: a sideways swipe stays the card's (a scroll box would otherwise
           // hand it to the browser, and the swipe would stop halfway).
-          className="flex min-h-0 flex-1 touch-pan-y flex-col overflow-y-auto [scrollbar-width:none]"
+          className="flex min-h-0 flex-1 touch-pan-y [scrollbar-width:none] flex-col overflow-y-auto"
         >
           <span ref={text} className="my-auto block text-[1.6rem]">
             {card.title && (
@@ -114,7 +115,7 @@ export function ReminderCard({
             )}
             <span
               className={cn(
-                "block leading-relaxed whitespace-pre-line text-fg/90 [overflow-wrap:anywhere]",
+                "block leading-relaxed [overflow-wrap:anywhere] whitespace-pre-line text-fg/90",
                 card.title && "mt-[0.5em]",
               )}
             >
@@ -124,30 +125,30 @@ export function ReminderCard({
         </span>
       ) : (
         <>
-        {card.title && (
+          {card.title && (
+            <span
+              className={cn(
+                "block font-semibold tracking-tight text-balance",
+                card.number != null && "pr-5",
+                "text-[0.95rem] leading-snug",
+              )}
+            >
+              {card.title}
+            </span>
+          )}
           <span
             className={cn(
-              "block font-semibold tracking-tight text-balance",
-              card.number != null && "pr-5",
-              "text-[0.95rem] leading-snug",
+              "block [overflow-wrap:anywhere] whitespace-pre-line",
+              card.title && (large ? "mt-2.5" : "mt-1"),
+              !card.title && card.number != null && !large && "pr-5",
+              large
+                ? "text-[1.1rem] leading-relaxed text-fg/90 md:text-[1.25rem]"
+                : "text-[0.85rem] leading-snug text-fg/80",
+              clamp && "line-clamp-6",
             )}
           >
-            {card.title}
+            <StyledText text={card.body} />
           </span>
-        )}
-        <span
-          className={cn(
-            "block whitespace-pre-line [overflow-wrap:anywhere]",
-            card.title && (large ? "mt-2.5" : "mt-1"),
-            !card.title && card.number != null && !large && "pr-5",
-            large
-              ? "text-[1.1rem] leading-relaxed text-fg/90 md:text-[1.25rem]"
-              : "text-[0.85rem] leading-snug text-fg/80",
-            clamp && "line-clamp-6",
-          )}
-        >
-          <StyledText text={card.body} />
-        </span>
         </>
       )}
       {card.source && (
@@ -179,9 +180,18 @@ export function ReminderCard({
 export function VideoTile({ video, onEdit }: { video: MindItem; onEdit: () => void }) {
   const info = videoInfo(video.url);
   const title = video.title || `A ${info.label} video`;
+  // Press and hold (or right-click) edits it, like the other tiles; a tap plays it.
+  const hold = useLongPress(onEdit);
   return (
-    <article className="relative overflow-hidden rounded-(--radius-card) glass">
-      <a href={video.url ?? undefined} target="_blank" rel="noopener noreferrer" className="group block">
+    <article className="relative overflow-hidden rounded-2xl glass">
+      <a
+        href={video.url ?? undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group block [-webkit-touch-callout:none]"
+        {...hold.props}
+        onClick={(e) => hold.wasLongPress() && e.preventDefault()}
+      >
         <span className="relative block aspect-video overflow-hidden bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-teal-500)_45%,#0b1220),color-mix(in_oklab,var(--color-fuchsia-500)_30%,#0b1220))]">
           {info.thumbnail && (
             // Plain <img>: the still comes straight from YouTube (no image optimisation to pay for).
@@ -190,6 +200,7 @@ export function VideoTile({ video, onEdit }: { video: MindItem; onEdit: () => vo
               src={info.thumbnail}
               alt=""
               loading="lazy"
+              draggable={false}
               referrerPolicy="no-referrer"
               // Not reachable (offline …): the platform's colours instead of a broken image.
               onError={(e) => (e.currentTarget.style.display = "none")}
@@ -197,27 +208,27 @@ export function VideoTile({ video, onEdit }: { video: MindItem; onEdit: () => vo
             />
           )}
           <span className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_0_0/0.35),transparent_55%)]" />
-          <span className="absolute top-3 left-3 rounded-full bg-black/55 px-2.5 py-0.5 text-[0.72rem] font-semibold text-white backdrop-blur-sm">
+          <span className="absolute top-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[0.65rem] font-semibold text-white backdrop-blur-sm">
             {info.label}
           </span>
           <span className="absolute inset-0 grid place-items-center">
-            <span className="grid size-14 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm transition-transform group-hover:scale-105">
-              <Play className="size-6 translate-x-0.5" fill="currentColor" />
+            <span className="grid size-10 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm transition-transform group-hover:scale-105">
+              <Play className="size-4.5 translate-x-px" fill="currentColor" />
             </span>
           </span>
         </span>
-        <span className="block px-4 pt-3 pb-3.5 pr-12">
-          <span className="line-clamp-2 block leading-snug font-semibold">{title}</span>
-          {video.body && <span className="mt-1 line-clamp-3 block text-sm text-muted">{video.body}</span>}
+        <span className="block px-3 pt-2 pb-2.5">
+          <span className="line-clamp-2 block text-sm leading-snug font-semibold">{title}</span>
+          {video.body && <span className="mt-0.5 line-clamp-2 block text-xs text-muted">{video.body}</span>}
         </span>
       </a>
       <button
         type="button"
         aria-label={`Edit ${title}`}
         onClick={onEdit}
-        className="absolute right-1.5 bottom-1.5 grid size-10 place-items-center rounded-xl text-muted transition-colors hover:bg-surface-hover hover:text-fg"
+        className="absolute top-1.5 right-1.5 grid size-8 place-items-center rounded-full bg-black/45 text-white/90 backdrop-blur-sm transition-colors hover:bg-black/60"
       >
-        <Pencil className="size-4" />
+        <Pencil className="size-3.5" />
       </button>
     </article>
   );

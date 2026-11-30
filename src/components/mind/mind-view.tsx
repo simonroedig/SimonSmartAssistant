@@ -84,7 +84,8 @@ export function MindView({ initialTab }: { initialTab?: string }) {
   };
 
   // The content slides in from the side the picked tab is on; phones swipe through the tabs.
-  const [shown, setShown] = useState({ tab, direction: 1 });
+  // (0: as the page opens – nothing slides in.)
+  const [shown, setShown] = useState({ tab, direction: 0 });
   if (shown.tab !== tab) setShown({ tab, direction: TABS.indexOf(tab) < TABS.indexOf(shown.tab) ? -1 : 1 });
   const phone = useMediaQuery("(max-width: 767px)");
   const swipe = useSwipe(
@@ -139,11 +140,16 @@ export function MindView({ initialTab }: { initialTab?: string }) {
           </div>
 
           {/* Phones: this part scrolls (room at its end for the + button). */}
-          <div ref={scroller} className="relative [touch-action:pan-y] max-md:-mx-4 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-contain max-md:px-4 max-md:pb-24">
+          <div
+            ref={scroller}
+            className="relative [touch-action:pan-y] max-md:-mx-4 max-md:min-h-0 max-md:flex-1 max-md:overflow-y-auto max-md:overscroll-contain max-md:px-4 max-md:pb-24"
+          >
+            {/* Slides in from the side it comes from – without fading: the cards' frosted glass
+                would show what lies behind them unblurred while it fades (the deck flashed). */}
             <motion.div
               key={tab}
-              initial={{ opacity: 0, x: shown.direction * 28 }}
-              animate={{ opacity: 1, x: 0 }}
+              initial={shown.direction === 0 ? false : { x: shown.direction * 28 }}
+              animate={{ x: 0 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
             >
               {tab === "letgo" ? (
@@ -209,7 +215,9 @@ const sectionTitle = "mb-2 flex items-center gap-2 px-1 text-xs font-semibold tr
 function Reminders({ cards, onOpen }: { cards: MindItem[]; onOpen: (card: MindItem) => void }) {
   const today = useToday();
   if (cards.length === 0) {
-    return <Empty icon={Quote} text="Keep what helps you here – a line you read, a thought that sticks. Add one with +." />;
+    return (
+      <Empty icon={Quote} text="Keep what helps you here – a line you read, a thought that sticks. Add one with +." />
+    );
   }
   return (
     <div className="flex flex-col gap-7">
@@ -241,7 +249,10 @@ function Deck({ cards, today, onOpen }: { cards: MindItem[]; today: DayKey; onOp
   // The card on top (null: today's); a gone one falls back to today's.
   const [at, setAt] = useState<string | null>(null);
   const [fly, setFly] = useState(-1);
-  const index = Math.max(0, order.findIndex((c) => c.id === at));
+  const index = Math.max(
+    0,
+    order.findIndex((c) => c.id === at),
+  );
   const card = order[index];
   const isToday = index === 0;
   const go = (step: 1 | -1) => {
@@ -342,9 +353,12 @@ function DeckCard({
   return (
     <motion.div
       ref={ref}
-      // Always the same size, like a deck of cards – ending about three quarters down the screen,
+      // Always the same size, like a deck of cards – on a phone ending a bit past half the screen,
       // so the list peeks out below (and leaves room to swipe to the next tab).
-      className={cn("relative z-10 h-[clamp(16rem,calc(72dvh-12rem),32rem)]", !present && "pointer-events-none")}
+      className={cn(
+        "relative z-10 h-[clamp(13rem,calc(57.5dvh-9.5rem),25.5rem)] md:h-[clamp(16rem,calc(72dvh-12rem),32rem)]",
+        !present && "pointer-events-none",
+      )}
       style={{ x, rotate }}
       variants={deckMotion}
       initial="enter"
@@ -382,7 +396,8 @@ function Videos({ videos, onEdit }: { videos: MindItem[]; onEdit: (video: MindIt
     );
   }
   return (
-    <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+    // Two side by side on a phone, like the reminders below the deck.
+    <div className="grid grid-cols-2 items-start gap-2.5 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-4">
       {videos.map((video) => (
         <VideoTile key={video.id} video={video} onEdit={() => onEdit(video)} />
       ))}

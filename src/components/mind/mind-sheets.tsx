@@ -42,7 +42,14 @@ function useRemove(item: MindItem | null, what: string, onClose: () => void) {
         label: "Undo",
         onClick: () =>
           add.mutate([
-            { id: item.id, kind: item.kind as MindKind, title: item.title, body: item.body, source: item.source, url: item.url },
+            {
+              id: item.id,
+              kind: item.kind as MindKind,
+              title: item.title,
+              body: item.body,
+              source: item.source,
+              url: item.url,
+            },
           ]),
       },
     });
@@ -73,7 +80,11 @@ function CardForm({ item, open, onClose }: FormProps) {
         // Never silently: an emptied card stays as it was, and says so.
         if (title.trim() !== item.title || source.trim() !== item.source || item.body)
           toast.warning("A reminder needs a few words – it stays as it was.");
-      } else if (patch.title !== item.title || patch.body !== item.body.replace(/\s+$/, "") || patch.source !== item.source) {
+      } else if (
+        patch.title !== item.title ||
+        patch.body !== item.body.replace(/\s+$/, "") ||
+        patch.source !== item.source
+      ) {
         update.mutate({ id: item.id, patch });
       }
     }
@@ -114,8 +125,8 @@ function CardForm({ item, open, onClose }: FormProps) {
             maxLength={4000}
           />
           <p className="mt-1.5 px-1 text-xs text-faint">
-            <span className="font-mono">==highlight==</span>, <span className="font-mono">*italic*</span> – or
-            both: <span className="font-mono">==*like this*==</span>.
+            <span className="font-mono">==highlight==</span>, <span className="font-mono">*italic*</span> – or both:{" "}
+            <span className="font-mono">==*like this*==</span>.
           </p>
         </div>
         <div>
@@ -214,7 +225,12 @@ function VideoForm({ item, open, onClose }: FormProps) {
             autoComplete="off"
             autoFocus={!item}
           />
-          <p className={cn("mt-1.5 flex items-center gap-1.5 px-1 text-xs", link || !typed ? "text-faint" : "text-amber-600 dark:text-amber-300")}>
+          <p
+            className={cn(
+              "mt-1.5 flex items-center gap-1.5 px-1 text-xs",
+              link || !typed ? "text-faint" : "text-amber-600 dark:text-amber-300",
+            )}
+          >
             {link ? (
               `${info?.label} · opens in its app or the browser`
             ) : typed ? (
