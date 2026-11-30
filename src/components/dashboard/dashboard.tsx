@@ -9,6 +9,7 @@ import { WeatherSummary } from "@/components/weather/weather-summary";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useToday } from "@/hooks/use-today";
 import { LauncherUpdateBanner, WebSearchBar } from "@/components/launcher/launcher-widgets";
+import { ClockBar } from "@/components/work/clock-bar";
 import { ClockHero } from "./clock-hero";
 
 /**
@@ -25,10 +26,12 @@ export function Dashboard() {
       <div className="flex min-h-0 flex-col gap-4">
         {/* The clock tile – Aurora Sky puts its sky and moon around the clock. */}
         <ClockHero wide={wide} />
-        {/* Launcher app on the phone: web search and app updates right on the home screen. */}
-        <WebSearchBar />
-        <LauncherUpdateBanner />
         <WeatherSummary className="md:hidden" />
+        {/* Launcher app on the phone: web search and app updates right on the home screen;
+            below them clocking in and out for work. */}
+        <WebSearchBar />
+        <ClockBar />
+        <LauncherUpdateBanner />
         <WeatherCard className="hidden min-h-0 flex-1 md:flex" />
       </div>
 

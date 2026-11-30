@@ -593,6 +593,65 @@ export type Database = {
         };
         Relationships: [];
       };
+      work_sessions: {
+        Row: {
+          break_minutes: number;
+          created_at: string;
+          ended_at: string | null;
+          id: string;
+          started_at: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          break_minutes?: number;
+          created_at?: string;
+          ended_at?: string | null;
+          id?: string;
+          started_at: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          break_minutes?: number;
+          created_at?: string;
+          ended_at?: string | null;
+          id?: string;
+          started_at?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      work_weeks: {
+        Row: {
+          created_at: string;
+          id: string;
+          target_minutes: number;
+          updated_at: string;
+          user_id: string;
+          week: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          target_minutes: number;
+          updated_at?: string;
+          user_id?: string;
+          week: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          target_minutes?: number;
+          updated_at?: string;
+          user_id?: string;
+          week?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;

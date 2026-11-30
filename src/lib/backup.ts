@@ -20,6 +20,8 @@ export const BACKUP_TABLES = [
   "birthdays",
   "media_titles",
   "mind_items",
+  "work_sessions",
+  "work_weeks",
   "blocked_apps",
   "app_limits",
   "section_blocks",

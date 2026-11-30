@@ -38,6 +38,8 @@ const TABLES = [
   "note_categories",
   "media_titles",
   "mind_items",
+  "work_sessions",
+  "work_weeks",
   "briefings",
   "briefing_settings",
 ] as const;
@@ -729,6 +731,59 @@ describe("database security", () => {
 
     const { error: deleteError } = await alice.client.from("mind_items").delete().eq("id", card!.id);
     expect(deleteError).toBeNull();
+  });
+
+  it("keeps work time private, clocked in once at most, and stretches sensible", async () => {
+    await alice.client.from("work_sessions").delete().not("id", "is", null);
+    const { data: open, error } = await alice.client
+      .from("work_sessions")
+      .insert({ started_at: "2026-12-01T08:00:00Z" })
+      .select()
+      .single();
+    expect(error).toBeNull();
+    expect(open!.user_id).toBe(alice.userId);
+    // A second running stretch: refused.
+    const { error: twice } = await alice.client.from("work_sessions").insert({ started_at: "2026-12-01T09:00:00Z" });
+    expect(twice?.code).toBe("23505");
+
+    const { data: seenByBob } = await bob.client.from("work_sessions").select("*").eq("id", open!.id);
+    expect(seenByBob).toEqual([]);
+    const { data: changedByBob } = await bob.client
+      .from("work_sessions")
+      .update({ ended_at: "2026-12-01T09:00:00Z" })
+      .eq("id", open!.id)
+      .select();
+    expect(changedByBob).toEqual([]);
+    const { error: spoofError } = await bob.client
+      .from("work_sessions")
+      .insert({ started_at: "2026-12-01T08:00:00Z", user_id: alice.userId });
+    expect(spoofError?.code).toBe("42501");
+
+    const invalidRows: Database["public"]["Tables"]["work_sessions"]["Insert"][] = [
+      { started_at: "2026-12-01T08:00:00Z", ended_at: "2026-12-01T07:00:00Z" },
+      { started_at: "2026-12-01T08:00:00Z", ended_at: "2026-12-02T09:00:00Z" },
+      { started_at: "2026-12-01T08:00:00Z", ended_at: "2026-12-01T09:00:00Z", break_minutes: -5 },
+    ];
+    for (const bad of invalidRows) {
+      const { error: invalid } = await alice.client.from("work_sessions").insert(bad);
+      expect(invalid?.code, JSON.stringify(bad)).toBe("23514");
+    }
+    await alice.client.from("work_sessions").delete().eq("id", open!.id);
+
+    // A week's own target: on its Monday, once per week and person.
+    const { data: week, error: weekError } = await alice.client
+      .from("work_weeks")
+      .insert({ week: "2026-11-30", target_minutes: 32 * 60 })
+      .select()
+      .single();
+    expect(weekError).toBeNull();
+    const { error: again } = await alice.client.from("work_weeks").insert({ week: "2026-11-30", target_minutes: 60 });
+    expect(again?.code).toBe("23505");
+    const { error: tuesday } = await alice.client.from("work_weeks").insert({ week: "2026-12-01", target_minutes: 60 });
+    expect(tuesday?.code).toBe("23514");
+    const { data: weekByBob } = await bob.client.from("work_weeks").select("*").eq("id", week!.id);
+    expect(weekByBob).toEqual([]);
+    await alice.client.from("work_weeks").delete().eq("id", week!.id);
   });
 
   it("lets a briefing key only read the prompt and hand in briefings – for its own user", async () => {

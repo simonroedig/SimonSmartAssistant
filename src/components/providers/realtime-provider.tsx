@@ -26,6 +26,9 @@ const TABLE_KEYS: Record<SyncedTable, readonly unknown[][]> = {
   note_categories: [[...queryKeys.noteCategories], [...queryKeys.notes]],
   media_titles: [[...queryKeys.media]],
   mind_items: [[...queryKeys.mind]],
+  // Clocked in on the phone, the PC shows it running.
+  work_sessions: [[...queryKeys.workSessions]],
+  work_weeks: [[...queryKeys.workWeeks]],
   // A new briefing (written by the scheduled task) shows up on every screen at once.
   briefings: [[...queryKeys.briefings]],
   briefing_settings: [[...queryKeys.briefingSettings]],

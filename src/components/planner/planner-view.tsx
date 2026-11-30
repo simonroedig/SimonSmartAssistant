@@ -1,8 +1,9 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, CalendarPlus, ClipboardCopy, Eraser, ListTodo, MoreHorizontal } from "lucide-react";
+import { CalendarDays, CalendarPlus, ClipboardCopy, Eraser, ListTodo, MoreHorizontal, Timer } from "lucide-react";
 import { motion } from "motion/react";
+import { useRouter } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ import { MonthCalendar } from "./month-calendar";
 import { NowNext } from "./now-next";
 import { usePlanner } from "./use-planner";
 import { WeekStrip } from "./week-strip";
+import { WorkDayChip, workHref } from "@/components/work/clock-bar";
 
 function MenuItem({
   icon,
@@ -89,6 +91,7 @@ export function PlannerView({
   const todos = useTodos();
   const linked = useLinkedBlocks();
   const queryClient = useQueryClient();
+  const router = useRouter();
   const isWide = useMediaQuery("(min-width: 1024px)");
   const isPhone = useMediaQuery("(max-width: 767px)");
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -227,6 +230,8 @@ export function PlannerView({
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={8} className="z-50 min-w-60 rounded-2xl p-1.5 glass-strong">
+          <MenuItem icon={<Timer />} label="Work time" onSelect={() => router.push(workHref(day))} />
+          <DropdownMenu.Separator className="my-1 h-px bg-line" />
           <MenuItem
             icon={<ClipboardCopy />}
             label="Copy plan from yesterday"
@@ -325,6 +330,7 @@ export function PlannerView({
           <div className="flex flex-col gap-3 px-3 pt-3 md:px-4">
             <FocusInput day={day} week={planner.week} />
             <DayExtrasChips extras={dayExtras(day)} className="-mt-1" />
+            <WorkDayChip day={day} className="-mt-1" />
             <AllDayBlocks
               blocks={planner.allDayBlocks}
               onOpen={(block) => planner.setEditor({ mode: "edit", block })}

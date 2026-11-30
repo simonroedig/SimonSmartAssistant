@@ -28,6 +28,8 @@ export type SectionBlockRow = Tables<"section_blocks">;
 export type NoteCategory = Tables<"note_categories">;
 export type MediaTitle = Tables<"media_titles">;
 export type MindItem = Tables<"mind_items">;
+export type WorkSessionRow = Tables<"work_sessions">;
+export type WorkWeekRow = Tables<"work_weeks">;
 export type Briefing = Tables<"briefings">;
 export type BriefingSettings = Tables<"briefing_settings">;
 export type UserSettingsRow = Tables<"user_settings">;
@@ -47,6 +49,8 @@ export type SyncedTable =
   | "note_categories"
   | "media_titles"
   | "mind_items"
+  | "work_sessions"
+  | "work_weeks"
   | "briefings"
   | "briefing_settings";
 
@@ -70,6 +74,10 @@ export const queryKeys = {
   sectionBlocks: ["section_blocks"] as const,
   media: ["media_titles"] as const,
   mind: ["mind_items"] as const,
+  workSessions: ["work_sessions"] as const,
+  /** Stretches from that day on (and one still running). */
+  workSessionsSince: (from: DayKey) => ["work_sessions", from] as const,
+  workWeeks: ["work_weeks"] as const,
   briefings: ["briefings"] as const,
   briefingSettings: ["briefing_settings"] as const,
   /** A show's episodes from TVmaze (public data, cached on the device). */
