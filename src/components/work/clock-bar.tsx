@@ -19,6 +19,35 @@ import { formatHours, isDayOff, openSession, sessionDay, workDays } from "@/lib/
 /** Clocked in this long, it was probably forgotten: amber, and a look at the day instead. */
 const FORGOTTEN_MINUTES = 14 * 60;
 
+/**
+ * Clocks in or out at a time – now, or earlier when it was forgotten – with an Undo in
+ * the colour of what it undoes.
+ */
+export function useStamp() {
+  const clockIn = useClockIn();
+  const clockOut = useClockOut();
+  const saveDay = useSaveWorkDay();
+  return {
+    in(at: Date) {
+      const id = newId();
+      clockIn.mutate({ id, at: at.toISOString() });
+      toast(`Clocked in at ${formatTime(at)}`, {
+        action: { label: "Undo", onClick: () => saveDay.mutate({ remove: [id], rows: [] }) },
+        classNames: { toast: TOAST_TONE.emerald },
+      });
+    },
+    out(id: string, at: Date, description?: string) {
+      clockOut.mutate({ id, at: at.toISOString() });
+      toast(`Clocked out at ${formatTime(at)}`, {
+        description,
+        action: { label: "Undo", onClick: () => clockOut.mutate({ id, at: null }) },
+        // Undoes the red one: red.
+        classNames: { toast: TOAST_TONE.rose },
+      });
+    },
+  };
+}
+
 /** The stamp: tinted, not loud – green clocks in, red clocks out. */
 export const STAMP = {
   in: "bg-emerald-500/16 text-emerald-700 ring-1 ring-emerald-500/30 ring-inset dark:bg-emerald-400/14 dark:text-emerald-300",
@@ -39,9 +68,7 @@ export function ClockBar({ className }: { className?: string }) {
   const today = useToday();
   const now = useNow("minute");
   const sessions = useWorkSessions(today ? startOfWeek(today) : null);
-  const clockIn = useClockIn();
-  const clockOut = useClockOut();
-  const saveDay = useSaveWorkDay();
+  const stampAt = useStamp();
   const [wave, setWave] = useState<{ key: number; in: boolean } | null>(null);
 
   const ready = Boolean(today && now && sessions.data);
@@ -57,22 +84,8 @@ export function ClockBar({ className }: { className?: string }) {
   const stamp = () => {
     if (!ready) return;
     const at = new Date();
-    if (running) {
-      clockOut.mutate({ id: running.id, at: at.toISOString() });
-      toast(`Clocked out at ${formatTime(at)}`, {
-        description: `${formatHours(todayWork?.minutes ?? runningMinutes)} today`,
-        action: { label: "Undo", onClick: () => clockOut.mutate({ id: running.id, at: null }) },
-        // Undoes the red one: red.
-        classNames: { toast: TOAST_TONE.rose },
-      });
-    } else {
-      const id = newId();
-      clockIn.mutate({ id, at: at.toISOString() });
-      toast(`Clocked in at ${formatTime(at)}`, {
-        action: { label: "Undo", onClick: () => saveDay.mutate({ remove: [id], rows: [] }) },
-        classNames: { toast: TOAST_TONE.emerald },
-      });
-    }
+    if (running) stampAt.out(running.id, at, `${formatHours(todayWork?.minutes ?? runningMinutes)} today`);
+    else stampAt.in(at);
     setWave({ key: at.getTime(), in: !running });
   };
 
@@ -107,6 +120,8 @@ export function ClockBar({ className }: { className?: string }) {
     </>
   );
 
+  // Only when asked for (Settings → Work time); the planner's Work time always has it.
+  if (!settings.planner.showClockOnHome) return null;
   // A day surely off (weekend, public holiday – not a half day): out of the way, unless
   // clocked in or worked on today anyway.
   if (today && settings.planner.hideClockOnDaysOff && isDayOff(today, settings.calendar.region)) {

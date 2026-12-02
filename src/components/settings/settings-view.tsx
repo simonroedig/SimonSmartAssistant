@@ -141,18 +141,28 @@ export function SettingsView() {
           <Section
             icon={<Timer />}
             title="Work time"
-            description="Clocking in and out on Home; the hours under Planner → Work time."
+            description="Clocking in and out, and the hours, under Planner → Work time."
           >
-            <Row
-              label="Hide on days off"
-              hint="Weekends and public holidays (your state's) – it stays while you're clocked in"
-            >
+            <Row label="Clock in on Home" hint="A bar below the search to clock in and out right away">
               <Switch
-                checked={settings.planner.hideClockOnDaysOff}
-                onCheckedChange={(hideClockOnDaysOff) => setPlanner({ hideClockOnDaysOff })}
-                label="Hide clock-in on days off"
+                checked={settings.planner.showClockOnHome}
+                onCheckedChange={(showClockOnHome) => setPlanner({ showClockOnHome })}
+                label="Clock in on Home"
+                disabled={settingsLoading}
               />
             </Row>
+            {settings.planner.showClockOnHome && (
+              <Row
+                label="Hide on days off"
+                hint="Weekends and public holidays (your state's) – it stays while you're clocked in"
+              >
+                <Switch
+                  checked={settings.planner.hideClockOnDaysOff}
+                  onCheckedChange={(hideClockOnDaysOff) => setPlanner({ hideClockOnDaysOff })}
+                  label="Hide clock-in on days off"
+                />
+              </Row>
+            )}
           </Section>
 
           <HolidaysSection />

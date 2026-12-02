@@ -15,6 +15,8 @@ export type PlannerPreferences = {
   snap: 5 | 10 | 15 | 30;
   /** Length of a newly created block in minutes. */
   defaultDuration: number;
+  /** Clocking in and out right on Home (otherwise: Planner → Work time). */
+  showClockOnHome: boolean;
   /** Home's clock-in bar steps aside on weekends and public holidays (unless clocked in). */
   hideClockOnDaysOff: boolean;
 };
@@ -50,6 +52,7 @@ function parseBackup(value: unknown): BackupPreferences {
 export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
   snap: 15,
   defaultDuration: 60,
+  showClockOnHome: false,
   hideClockOnDaysOff: true,
 };
 export const DEFAULT_CALENDAR_PREFERENCES: CalendarPreferences = {
@@ -91,7 +94,9 @@ function parsePlanner(value: Json): PlannerPreferences {
     typeof planner.hideClockOnDaysOff === "boolean"
       ? planner.hideClockOnDaysOff
       : DEFAULT_PLANNER_PREFERENCES.hideClockOnDaysOff;
-  return { snap, defaultDuration: duration, hideClockOnDaysOff };
+  const showClockOnHome =
+    typeof planner.showClockOnHome === "boolean" ? planner.showClockOnHome : DEFAULT_PLANNER_PREFERENCES.showClockOnHome;
+  return { snap, defaultDuration: duration, showClockOnHome, hideClockOnDaysOff };
 }
 
 function parseCalendar(value: Json): CalendarPreferences {

@@ -23,13 +23,20 @@ async function openWeek(page: Page, key: string) {
   await expect(header).toHaveAttribute("aria-expanded", "true");
 }
 
-/** Settings → Work time → "Hide on days off". */
-async function hideOnDaysOff(page: Page, on: boolean) {
-  await page.goto("/settings");
-  const toggle = page.getByRole("switch", { name: "Hide clock-in on days off" });
-  await expect(toggle).toBeEnabled();
-  if ((await toggle.getAttribute("aria-checked")) !== String(on)) await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-checked", String(on));
+/** A switch in Settings → Work time, turned on or off – and stored (checked after a reload). */
+async function setSwitch(page: Page, name: string, on: boolean) {
+  await expect(async () => {
+    await page.goto("/settings");
+    const toggle = page.getByRole("switch", { name });
+    await expect(toggle).toBeEnabled();
+    if ((await toggle.getAttribute("aria-checked")) !== String(on)) {
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-checked", String(on));
+      await page.waitForTimeout(500);
+      await page.reload();
+    }
+    await expect(page.getByRole("switch", { name })).toHaveAttribute("aria-checked", String(on), { timeout: 3000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 async function clearDay(page: Page, row: string) {
@@ -48,7 +55,9 @@ test("work time: clock in and out on Home, a day's times and a week's hours in t
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const dayOff = isDayOff(today, "BY");
-  if (dayOff) await hideOnDaysOff(page, false);
+  // Hidden on Home unless asked for.
+  await setSwitch(page, "Clock in on Home", true);
+  if (dayOff) await setSwitch(page, "Hide clock-in on days off", false);
 
   await page.goto("/");
   const bar = page.locator("[data-clock]");
@@ -147,5 +156,40 @@ test("work time: clock in and out on Home, a day's times and a week's hours in t
   await page.goto("/planner/work");
   await expect(week).toContainText("No time");
 
-  if (dayOff) await hideOnDaysOff(page, true);
+  if (dayOff) await setSwitch(page, "Hide clock-in on days off", true);
+  await setSwitch(page, "Clock in on Home", false);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Next day" }).first()).toBeVisible();
+  await expect(page.locator("[data-clock]")).toHaveCount(0);
+});
+
+test("work time: clocked in afterwards – forgot at 8, still from 8 at 10", async ({ page }) => {
+  const now = new Date();
+  const month = now.toLocaleDateString("en-GB", { month: "short" }).replace(".", "");
+  const weekday = now.toLocaleDateString("en-GB", { weekday: "short" });
+  const row = `${weekday} ${now.getDate()} ${month}`;
+  await page.goto("/planner/work");
+  const card = page.getByText(/today|Not clocked in yet/).first();
+  await expect(card).toBeVisible();
+  // A clean day first (a weekend day's row shows once it has work).
+  const todayRow = page.getByRole("button", { name: new RegExp(`^${row}:`) });
+  if (await todayRow.isVisible()) await clearDay(page, row);
+  await expect(page.getByText("Not clocked in yet")).toBeVisible();
+
+  // Not before midnight: too early in the day for "earlier".
+  test.skip(now.getHours() * 60 + now.getMinutes() < 10, "just after midnight");
+  await page.getByRole("button", { name: "Earlier…" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toContainText("When did you start?");
+  const confirm = sheet.getByRole("button", { name: /^Clock in at \d\d:\d\d$/ });
+  const at = (await confirm.textContent())!.slice(-5);
+  await confirm.click();
+  await expect(sheet).toBeHidden();
+  // Running, from then on.
+  await expect(page.getByText(`today · since ${at}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clock out" })).toBeVisible();
+  await page.getByRole("button", { name: "Clock out" }).click();
+  await expect(page.getByText("Not clocked in yet")).toBeHidden();
+  await expect(page.getByRole("button", { name: new RegExp(`^${row}:`) })).toContainText(`${at} – `);
+  await clearDay(page, row);
 });

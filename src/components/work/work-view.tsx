@@ -25,6 +25,7 @@ import {
 import { SELECTED_DAY, TODAY_COLOR, TONE_STYLES } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 import { formatBalance, formatHours, recentWeeks, type WorkDay, workDays, workWeek } from "@/lib/work-time";
+import { ClockCard } from "./clock-card";
 import { WeekTargetSheet, WorkDaySheet } from "./work-sheets";
 
 const PAGE_WEEKS = 8;
@@ -102,6 +103,7 @@ export function WorkView({ requestedDay }: { requestedDay?: string }) {
         subtitle="Clocked hours – day by day, week by week"
       />
       <PageBody className="flex max-w-3xl flex-col gap-4">
+        <ClockCard onOpenDay={setEditing} />
         {counted.length > 0 && (
           <Card className="flex-row items-center gap-3 px-5 py-4">
             <div className="min-w-0 flex-1">
