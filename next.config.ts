@@ -15,6 +15,12 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Sections already seen (or fetched ahead by their links) open from the device for a
+    // while, without asking the server again – their data lives in the query cache and is
+    // kept fresh by realtime anyway.
+    staleTimes: { dynamic: 600, static: 1800 },
+  },
   env: {
     // Lets wall displays notice a new deployment and reload themselves.
     NEXT_PUBLIC_BUILD_ID:

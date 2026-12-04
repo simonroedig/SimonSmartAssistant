@@ -69,6 +69,7 @@ export function useTrackHomeBelow() {
 export function AppLink({
   href,
   onClick,
+  prefetch = true,
   ...props
 }: Omit<React.ComponentProps<typeof Link>, "href"> & { href: string }) {
   const pathname = usePathname();
@@ -78,6 +79,9 @@ export function AppLink({
   return (
     <Link
       href={href}
+      // The whole page ahead of the tap (the pages are thin shells, the data is cached on
+      // the device): a section opens at once instead of waiting for the server first.
+      prefetch={prefetch}
       replace={!fromHome}
       onClick={(e) => {
         onClick?.(e);
