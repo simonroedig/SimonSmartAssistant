@@ -6,7 +6,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -17,9 +19,12 @@ import android.provider.Settings
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.accessibility.AccessibilityManager
 import android.view.InputDevice
+import android.view.PixelCopy
+import android.view.View
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.net.ConnectivityManager
 import android.net.Network
@@ -29,6 +34,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -51,6 +57,9 @@ import org.json.JSONObject
 /** How soon after a tap the window must get the focus for the tap to count as "early". */
 private const val EARLY_TAP_MS = 1500L
 
+/** The last look stays at most this long when the page takes longer to show itself again. */
+private const val UNVEIL_FALLBACK_MS = 2000L
+
 class LauncherActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
     private lateinit var webView: WebView
@@ -58,6 +67,11 @@ class LauncherActivity : ComponentActivity() {
     private lateinit var bridge: Bridge
     private lateinit var offline: OfflineScreen
     private var loadFailed = false
+    /** How the page looked when leaving – shown at once on coming back, until the page draws again. */
+    private lateinit var snapshot: ImageView
+    private var lastFrame: Bitmap? = null
+    private var unveilToken = 0
+    private var rendererGone = false
     private var insetScript: ScriptHandler? = null
     private var safeArea: Pair<Float, Float>? = null
     private var failedUrl: String? = null
@@ -97,6 +111,15 @@ class LauncherActivity : ComponentActivity() {
         root = FrameLayout(this).apply { setBackgroundColor(background) }
         webView = WebView(this).apply { setBackgroundColor(background) }
         root.addView(webView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        // Above the page, below the offline screen; never takes a touch (they reach the page).
+        snapshot = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(snapshot, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        // Some systems (ColorOS) end a hidden page's process first: kept like a visible one's.
+        webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
         apps = AppRepository(this)
         // The blocked-apps set, ready for the accessibility service.
         AppFilter.ensureLoaded(this)
@@ -156,6 +179,17 @@ class LauncherActivity : ComponentActivity() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (!loadFailed) offline.hide()
             }
+
+            // The page's process ended (the system needed memory): start the page afresh
+            // instead of taking the whole launcher down with it.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (rendererGone) return true
+                rendererGone = true
+                root.removeView(view)
+                view.destroy()
+                recreate()
+                return true
+            }
         }
 
         bridge = Bridge(this, apps)
@@ -197,15 +231,29 @@ class LauncherActivity : ComponentActivity() {
     // No endTouch() here: coming back, the finger may already be down for the next tap
     // (the window takes touches before the activity counts as resumed), and cancelling
     // it would swallow that tap. Leaving (onPause) ends whatever was going on.
+    // Coming back from an app: the last look at once (some systems drop the page's drawing
+    // while it's hidden, and it would be dark until drawn again).
+    override fun onRestart() {
+        super.onRestart()
+        val frame = lastFrame ?: return
+        if (offline.isShown || frame.width != webView.width || frame.height != webView.height) return
+        snapshot.animate().cancel()
+        snapshot.alpha = 1f
+        snapshot.setImageBitmap(frame)
+        snapshot.visibility = View.VISIBLE
+    }
+
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        if (snapshot.visibility == View.VISIBLE) unveilWhenDrawn()
         // The time limits stop counting the app just left.
         FilterService.instance?.launcherShown()
         if (offline.isShown) retry()
     }
 
     override fun onPause() {
+        captureFrame()
         endTouch()
         webView.onPause()
         CookieManager.getInstance().flush()
@@ -282,15 +330,58 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        webView.saveState(outState)
+        if (!rendererGone) webView.saveState(outState)
     }
 
     override fun onDestroy() {
         apps.launcherApps.unregisterCallback(packageCallback)
         runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
         UpdateStatus.listener = null
-        webView.destroy()
+        if (!rendererGone) webView.destroy()
+        lastFrame = null
         super.onDestroy()
+    }
+
+    /** The page as it is on screen now, kept for coming back (a copy of the window, no redraw). */
+    private fun captureFrame() {
+        if (offline.isShown || rendererGone || webView.width == 0 || webView.height == 0) return
+        val at = IntArray(2)
+        webView.getLocationInWindow(at)
+        val area = Rect(at[0], at[1], at[0] + webView.width, at[1] + webView.height)
+        val reusable = lastFrame?.takeIf {
+            it.width == webView.width && it.height == webView.height && snapshot.visibility != View.VISIBLE
+        }
+        val bitmap = reusable ?: Bitmap.createBitmap(webView.width, webView.height, Bitmap.Config.ARGB_8888)
+        runCatching {
+            PixelCopy.request(
+                window,
+                area,
+                bitmap,
+                { result -> lastFrame = if (result == PixelCopy.SUCCESS) bitmap else null },
+                Handler(Looper.getMainLooper()),
+            )
+        }.onFailure { lastFrame = null }
+    }
+
+    /** Away with the last look once the page has drawn itself again (or after a while anyway). */
+    private fun unveilWhenDrawn() {
+        val token = ++unveilToken
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.VISUAL_STATE_CALLBACK)) {
+            WebViewCompat.postVisualStateCallback(webView, token.toLong()) { unveil(token) }
+        }
+        snapshot.postDelayed({ unveil(token) }, UNVEIL_FALLBACK_MS)
+    }
+
+    private fun unveil(token: Int) {
+        if (token != unveilToken || snapshot.visibility != View.VISIBLE) return
+        unveilToken++
+        // A frame later the page's drawing is on screen under it; then a short fade.
+        snapshot.postOnAnimation {
+            snapshot.animate().alpha(0f).setDuration(120).withEndAction {
+                snapshot.visibility = View.GONE
+                snapshot.setImageDrawable(null)
+            }.start()
+        }
     }
 
     private fun pageFailed(url: String) {

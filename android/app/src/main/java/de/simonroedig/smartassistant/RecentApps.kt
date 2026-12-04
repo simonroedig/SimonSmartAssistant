@@ -22,20 +22,29 @@ class RecentApps(private val context: Context) {
         appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName) ==
             AppOpsManager.MODE_ALLOWED
 
+    /** When each app last came to the front – kept, so each look only reads what's new since. */
+    private val last = HashMap<String, Long>()
+    private var readUntil = 0L
+
     /** Package names, newest first: the apps that came to the front in the last days. */
+    @Synchronized
     fun list(limit: Int = 24): JSONArray {
         val now = System.currentTimeMillis()
-        val last = HashMap<String, Long>()
-        val events = usage.queryEvents(now - WINDOW_MS, now) ?: return JSONArray()
-        val event = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) last[event.packageName] = event.timeStamp
+        val events = usage.queryEvents(maxOf(now - WINDOW_MS, readUntil), now)
+        if (events != null) {
+            val event = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) last[event.packageName] = event.timeStamp
+            }
+            readUntil = now
         }
+        last.entries.removeAll { it.value < now - WINDOW_MS }
         // Not this launcher, not the system's home screen.
-        last.remove(context.packageName)
-        homeApps().forEach { last.remove(it) }
-        return JSONArray(last.entries.sortedByDescending { it.value }.take(limit).map { it.key })
+        val hidden = homeApps().toSet() + context.packageName
+        return JSONArray(
+            last.entries.filter { it.key !in hidden }.sortedByDescending { it.value }.take(limit).map { it.key },
+        )
     }
 
     private fun homeApps(): List<String> =
