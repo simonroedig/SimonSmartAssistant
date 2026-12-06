@@ -30,7 +30,7 @@ import {
   VISIT_GAP_MINUTES,
 } from "@/lib/app-limits";
 import { rankApps } from "@/lib/app-search";
-import { type LauncherApp, launcher, useIsLauncher, useLauncherState } from "@/lib/launcher";
+import { installedApps, type LauncherApp, launcher, useIsLauncher, useLauncherState } from "@/lib/launcher";
 import { FIELD_FOCUS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +41,8 @@ import { cn } from "@/lib/utils";
  */
 export function AppLimitsSection() {
   const isLauncher = useIsLauncher();
-  const { features, filter, apps } = useLauncherState();
+  const { features, filter, apps: phoneApps } = useLauncherState();
+  const apps = installedApps(phoneApps);
   const { data } = useAppLimits(isLauncher);
   const save = useSaveAppLimit();
   const [editing, setEditing] = useState<{ limit: AppLimit; isNew: boolean } | null>(null);
@@ -175,7 +176,7 @@ function LimitForm({
   open: boolean;
   onClose: () => void;
 }) {
-  const { apps: phoneApps } = useLauncherState();
+  const phoneApps = installedApps(useLauncherState().apps);
   const save = useSaveAppLimit();
   const remove = useDeleteAppLimit();
   const [apps, setApps] = useState(limit.apps);

@@ -104,7 +104,12 @@ class Bridge(
                 reply(id, JSONObject().put("ok", true))
             }
             "launch" -> reply(id, JSONObject().put("ok", apps.launch(request.optString("app"))))
-            "appInfo" -> reply(id, JSONObject().put("ok", apps.showInfo(request.optString("app"))))
+            "appInfo" -> {
+                val app = request.optString("app")
+                // A pinned shortcut has no app info of its own: holding it offers to take it off.
+                val ok = if (apps.isShortcut(app)) activity.confirmUnpin(app) else apps.showInfo(app)
+                reply(id, JSONObject().put("ok", ok))
+            }
             "search" -> {
                 activity.webSearch(request.optString("query"))
                 reply(id, JSONObject().put("ok", true))

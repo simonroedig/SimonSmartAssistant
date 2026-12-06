@@ -4,8 +4,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.UserHandle
 import android.os.UserManager
@@ -15,13 +17,19 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
 
-/** The installed apps that can be opened, with their icons (as small images for the page). */
+/** A pinned shortcut's id starts so (an app's is its component). */
+private const val SHORTCUT = "shortcut:"
+
+/**
+ * The installed apps that can be opened, with their icons (as small images for the page) –
+ * and the shortcuts pinned to this launcher (a web app from Firefox or Chrome, say).
+ */
 class AppRepository(private val context: Context) {
     val launcherApps: LauncherApps = context.getSystemService(LauncherApps::class.java)
     private val users: UserManager = context.getSystemService(UserManager::class.java)
     private val icons = ConcurrentHashMap<String, String>()
 
-    /** `[{id, label, package, icon}]` – the icon as a data URL. */
+    /** `[{id, label, package, icon, shortcut?}]` – the icon as a data URL. */
     fun list(): JSONArray {
         val result = JSONArray()
         for (user in launcherApps.profiles) {
@@ -42,8 +50,57 @@ class AppRepository(private val context: Context) {
                         .put("icon", icon),
                 )
             }
+            for (shortcut in pinned(user)) {
+                val id = "$SHORTCUT${shortcut.`package`}/${shortcut.id}|${users.getSerialNumberForUser(user)}"
+                val iconKey = "$id@${shortcut.lastChangedTimestamp}"
+                val icon = icons[iconKey] ?: run {
+                    val drawable = runCatching {
+                        launcherApps.getShortcutBadgedIconDrawable(shortcut, context.resources.displayMetrics.densityDpi)
+                    }.getOrNull()
+                    drawable?.let { encode(it) }?.also { icons[iconKey] = it } ?: ""
+                }
+                result.put(
+                    JSONObject()
+                        .put("id", id)
+                        .put("label", (shortcut.shortLabel ?: shortcut.longLabel ?: "").toString())
+                        .put("package", shortcut.`package`)
+                        .put("icon", icon)
+                        .put("shortcut", true),
+                )
+            }
         }
         return result
+    }
+
+    /** The shortcuts pinned here (only the home app may read them – otherwise none). */
+    private fun pinned(user: UserHandle, packageName: String? = null): List<ShortcutInfo> {
+        if (!runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) return emptyList()
+        val query = LauncherApps.ShortcutQuery().setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        if (packageName != null) query.setPackage(packageName)
+        return runCatching { launcherApps.getShortcuts(query, user) }.getOrNull().orEmpty().filter { it.isEnabled }
+    }
+
+    fun isShortcut(id: String) = id.startsWith(SHORTCUT)
+
+    /** A pinned shortcut by its id: `shortcut:package/shortcutId|user`. */
+    private fun findShortcut(id: String): Pair<ShortcutInfo, UserHandle>? {
+        if (!isShortcut(id)) return null
+        val parts = id.removePrefix(SHORTCUT).split("|")
+        if (parts.size != 2) return null
+        val packageName = parts[0].substringBefore("/")
+        val shortcutId = parts[0].substringAfter("/")
+        val user = parts[1].toLongOrNull()?.let { users.getUserForSerialNumber(it) } ?: return null
+        val shortcut = pinned(user, packageName).firstOrNull { it.id == shortcutId } ?: return null
+        return shortcut to user
+    }
+
+    fun shortcutLabel(id: String): String? = findShortcut(id)?.first?.shortLabel?.toString()
+
+    /** Off the home screen again: this launcher stops pinning it (the app keeps it otherwise). */
+    fun unpin(id: String): Boolean {
+        val (shortcut, user) = findShortcut(id) ?: return false
+        val keep = pinned(user, shortcut.`package`).map { it.id }.filter { it != shortcut.id }
+        return runCatching { launcherApps.pinShortcuts(shortcut.`package`, keep, user) }.isSuccess
     }
 
     /** An app for the native offline screen. */
@@ -64,6 +121,9 @@ class AppRepository(private val context: Context) {
             .sortedBy { it.label.lowercase() }
 
     fun launch(id: String): Boolean {
+        findShortcut(id)?.let { (shortcut, user) ->
+            return runCatching { launcherApps.startShortcut(shortcut.`package`, shortcut.id, null, null, user) }.isSuccess
+        }
         val (component, user) = find(id) ?: return false
         return runCatching { launcherApps.startMainActivity(component, user, null, null) }.isSuccess
     }
@@ -97,9 +157,10 @@ class AppRepository(private val context: Context) {
         return if (exists) component to user else null
     }
 
-    private fun encode(info: LauncherActivityInfo): String {
+    private fun encode(info: LauncherActivityInfo): String = encode(info.getBadgedIcon(0))
+
+    private fun encode(drawable: Drawable): String {
         val size = 128
-        val drawable = info.getBadgedIcon(0)
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         drawable.setBounds(0, 0, size, size)
         drawable.draw(Canvas(bitmap))

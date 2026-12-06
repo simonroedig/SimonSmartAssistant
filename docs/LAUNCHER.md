@@ -8,6 +8,9 @@ ein Launcher kann:
 - **App gedrückt halten:** öffnet die App-Info (deinstallieren, Berechtigungen …).
 - **Suchen:** Auf dem Startbildschirm und in „Apps“ – Enter sucht im Web mit Firefox; in „Apps“ filtert
   das Feld beim Tippen die Apps.
+- **Web-Apps:** „Add to Home screen“ / „Install“ in Firefox oder Chrome legt die Seite als eigene App an
+  (z. B. YouTube in Firefox – Vollbild, mit dessen Erweiterungen). Sie steht dann unter „Apps“; gedrückt
+  halten entfernt sie wieder. Sperren und Zeitlimits gelten pro App, Web-Apps zählen dort nicht mit.
 - **Home-Geste / Home-Taste:** führt immer zurück zum Startbildschirm. **Zurück** schließt Fenster bzw.
   geht im Dashboard zurück – der Launcher selbst wird nie „beendet“.
 

@@ -11,7 +11,13 @@ import type { PhoneSection } from "./sections";
  * wall display) the object is missing and all of this stays hidden.
  */
 
-export type LauncherApp = { id: string; label: string; package: string; icon: string };
+/** An app – or a shortcut pinned to the launcher (a web app from Firefox, say), which opens like one. */
+export type LauncherApp = { id: string; label: string; package: string; icon: string; shortcut?: boolean };
+
+/** Only the apps themselves: what's set per app (blocked, limits, sections) leaves pinned shortcuts out. */
+export function installedApps(apps: LauncherApp[] | null): LauncherApp[] | null {
+  return apps ? apps.filter((app) => !app.shortcut) : null;
+}
 export type UpdateStatus = "idle" | "permission" | "downloading" | "installing" | "installed" | "failed";
 type LauncherEvent = { type: string; status?: UpdateStatus; [key: string]: unknown };
 

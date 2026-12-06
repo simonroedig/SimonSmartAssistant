@@ -57,13 +57,25 @@ function AppTile({
         )}
       >
         <span className="relative">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={app.icon}
-            alt=""
-            className={cn(compact ? "size-11" : "size-14", blocked && "opacity-40 grayscale")}
-            draggable={false}
-          />
+          {app.icon ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={app.icon}
+              alt=""
+              className={cn(compact ? "size-11" : "size-14", blocked && "opacity-40 grayscale")}
+              draggable={false}
+            />
+          ) : (
+            // A shortcut without a picture: its first letter.
+            <span
+              className={cn(
+                "grid place-items-center rounded-full bg-surface-sunken text-lg font-semibold text-muted",
+                compact ? "size-11" : "size-14",
+              )}
+            >
+              {app.label.slice(0, 1).toUpperCase()}
+            </span>
+          )}
           {blocked && (
             <span className="absolute -right-0.5 -bottom-0.5 grid size-5 place-items-center rounded-full bg-surface-strong text-danger shadow-(--shadow-card)">
               <Ban className="size-3.5" strokeWidth={2.5} />

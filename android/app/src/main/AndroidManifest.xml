@@ -60,6 +60,20 @@
             </intent-filter>
         </activity>
 
+        <!-- "Add to Home screen" from another app (a web app from Firefox or Chrome): the
+             system asks the home app to take the shortcut. -->
+        <activity
+            android:name=".PinShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".InstallReceiver"
             android:exported="false" />

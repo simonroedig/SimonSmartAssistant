@@ -1,11 +1,13 @@
 package de.simonroedig.smartassistant
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -87,6 +89,9 @@ class LauncherActivity : ComponentActivity() {
         override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
             appsChanged()
         override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
+            appsChanged()
+        // A shortcut pinned here (or taken off, or changed by its app).
+        override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) =
             appsChanged()
     }
 
@@ -410,6 +415,18 @@ class LauncherActivity : ComponentActivity() {
     }
 
     /** The system's choice of home app (to make this one the default). */
+    /** Holding a pinned shortcut (a web app): off the Apps list, after asking. */
+    fun confirmUnpin(id: String): Boolean {
+        val label = apps.shortcutLabel(id) ?: return false
+        AlertDialog.Builder(this)
+            .setTitle("Remove $label?")
+            .setMessage("It leaves your apps. Add it again from its app (\"Add to Home screen\").")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Remove") { _, _ -> if (apps.unpin(id)) appsChanged() }
+            .show()
+        return true
+    }
+
     fun openHomeSettings() {
         openExternal(Intent(Settings.ACTION_HOME_SETTINGS))
     }

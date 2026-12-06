@@ -11,6 +11,7 @@ import { newId } from "@/data/core";
 import { useDevicePrefs } from "@/hooks/use-device-prefs";
 import { rankApps } from "@/lib/app-search";
 import {
+  installedApps,
   type LauncherApp,
   latestLauncherVersion,
   launcher,
@@ -117,7 +118,8 @@ export function LauncherUpdateBanner({ className }: { className?: string }) {
  */
 export function BlockedAppsSection() {
   const isLauncher = useIsLauncher();
-  const { features, filter, apps } = useLauncherState();
+  const { features, filter, apps: phoneApps } = useLauncherState();
+  const apps = installedApps(phoneApps);
   const { data: blockedRows } = useBlockedApps(isLauncher);
   const { mutate: block } = useBlockApp();
   const [query, setQuery] = useState("");

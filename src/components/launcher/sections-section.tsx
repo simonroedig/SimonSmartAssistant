@@ -11,7 +11,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { newId } from "@/data/core";
 import { useDeleteSectionBlock, useSaveSectionBlock, useSectionBlocks } from "@/data/sections";
-import { type LauncherApp, launcher, useIsLauncher, useLauncherState } from "@/lib/launcher";
+import { installedApps, type LauncherApp, launcher, useIsLauncher, useLauncherState } from "@/lib/launcher";
 import {
   ACTION_TEXT,
   presetOf,
@@ -32,7 +32,8 @@ type Entry = { key: string; package: string; label: string; name: string; saved:
  */
 export function SectionsSection() {
   const isLauncher = useIsLauncher();
-  const { features, filter, apps } = useLauncherState();
+  const { features, filter, apps: phoneApps } = useLauncherState();
+  const apps = installedApps(phoneApps);
   const { data } = useSectionBlocks(isLauncher);
   const save = useSaveSectionBlock();
   const [editing, setEditing] = useState<SectionBlock | null>(null);

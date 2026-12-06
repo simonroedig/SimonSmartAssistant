@@ -4,7 +4,10 @@ import { mockWeather } from "./helpers";
 type Sent = { type: string; [key: string]: unknown };
 
 /** Pretends to be the Android launcher app: answers like its bridge and records what the page asks. */
-async function fakeLauncher(page: Page, extraApps: { id: string; label: string; package: string }[] = []) {
+async function fakeLauncher(
+  page: Page,
+  extraApps: { id: string; label: string; package: string; shortcut?: boolean }[] = [],
+) {
   await page.addInitScript((extra) => {
     const icon = (color: string) =>
       `data:image/svg+xml,${encodeURIComponent(
@@ -406,6 +409,21 @@ test("launcher: blocked sections – switched on from the built-in ones, how, an
   await expect(section.getByLabel("Captured screen")).toContainText('"Spotlight" id=tab [SELECTED]');
   await section.getByRole("button", { name: "Clear" }).click();
   await expect(section.getByLabel("Captured screen")).toHaveCount(0);
+});
+
+test("launcher: a web app pinned from a browser opens like an app, outside the per-app settings", async ({ page }) => {
+  const web = { id: "shortcut:org.mozilla.firefox/yt|0", label: "YT", package: "org.mozilla.firefox", shortcut: true };
+  await fakeLauncher(page, [web]);
+  await page.goto("/apps");
+  const tile = page.getByRole("button", { name: "YT", exact: true });
+  await tile.click();
+  await expect.poll(async () => (await sent(page)).find((m) => m.type === "launch")?.app).toBe(web.id);
+
+  // Blocking works per app: the web app isn't one of them.
+  await page.goto("/settings");
+  const section = page.locator("section").filter({ hasText: "Blocked apps" }).first();
+  await section.getByLabel("Add an app to block").fill("YT");
+  await expect(section.getByText("No app called “YT”.")).toBeVisible();
 });
 
 test("launcher: a newer app version is offered on the home screen", async ({ page }) => {
