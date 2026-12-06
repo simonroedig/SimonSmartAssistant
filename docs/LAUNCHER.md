@@ -55,6 +55,38 @@ später) unter `https://simonsmartassistant.vercel.app/launcher/smart-assistant.
 **One UI Home bleibt installiert** – dort kannst du jederzeit zurückwechseln (Einstellungen → Apps →
 Standard-Apps auswählen → Startbildschirm-App).
 
+## Neues Handy – Checkliste
+
+Alles liegt in der Cloud; nach dem Anmelden ist jeder Eintrag wieder da. Was am Handy selbst zu tun ist
+(Menünamen englisch, wie am Handy eingestellt):
+
+1. **Launcher installieren:** im Browser das Dashboard öffnen → **Settings → Android launcher → Download** →
+   Datei öffnen → dem Browser **Install unknown apps** erlauben → **Install**.
+   - Blockt **Google Play Protect** („App blocked to protect your device“, nur „OK“): Play Store →
+     Profilbild → **Play Protect** → Zahnrad → **Scan apps with Play Protect** aus → installieren → wieder an.
+     (Der Grund: der Bedienungshilfen-Dienst des App-Filters gilt als „sensibel“.)
+2. **Anmelden** in der App mit dem **E-Mail-Code** (Passkey/Google-Login gehen in der App nicht).
+3. **Als Startbildschirm:** in der App **Settings → Android launcher → Home app: Choose** → Smart Assistant.
+4. **App-Filter einschalten** (Blocked apps, Shorts usw.) – die Reihenfolge ist wichtig:
+   1. Settings-Suche „**app filter**“ → **Smart Assistant app filter** antippen → es kommt „App was denied
+      access“ / „Restricted setting“ → **Close**. (Erst danach gibt es die Freischaltung.)
+   2. **Settings → Apps → Smart Assistant** neu öffnen → oben rechts **⋮ → Allow restricted settings**.
+   3. Zurück zu **Smart Assistant app filter** → einschalten → **Allow**.
+5. **Recently used apps:** in der App **Settings → Recently used apps** an und den Zugriff auf Nutzungsdaten
+   (**Usage access**) erlauben.
+6. **YouTube ohne Werbung (Firefox):**
+   1. **Firefox** installieren, Erweiterungen **uBlock Origin** und eine gegen Shorts (z. B. Hide-Shorts).
+   2. youtube.com öffnen → **⋮ → Add to Home screen**, Name z. B. „YouTube 🦊“. Steht dann unter Apps.
+      (Der Eintrag fehlt, solange der Launcher älter als 1.53 ist – er muss Verknüpfungen annehmen können.)
+   3. Firefox-Einstellungen: **Open links in apps → Never** (keine Nachfrage nach der YouTube-App),
+      **Customize → Scroll to hide toolbar** an, **Tabs → Close tabs → After one day**.
+   - Echtes Vollbild ohne Leiste gibt es nicht: YouTube bietet sich Firefox nicht als installierbare App an,
+     und ein eigener Browser im Launcher hätte weder Google-Login noch Erweiterungen.
+
+Bekannt: **ColorOS** (Oppo) beendet den Launcher im Hintergrund aggressiv und zeigt beim Zurückkommen kurz
+schwarz – auf dem Galaxy nicht. Ein Standbild beim Zurückkommen half dort, zeigte aber auf dem Galaxy kurz
+verzerrt und ist wieder raus.
+
 ## Updates
 
 - **Dashboard (fast alles):** sofort nach jedem Push auf `main`, ganz ohne App-Update.

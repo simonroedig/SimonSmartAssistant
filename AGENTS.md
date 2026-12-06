@@ -40,8 +40,9 @@ Learned over many rounds – following these saves going back and forth.
 - **Talk German, compact.** The user writes German, often by voice (expect transcription slips). Answer what was
   asked first, short. The app's UI stays English (see above). "Nur einschätzen" / "erstmal nicht umsetzen" means:
   assess, don't build.
-- **The phone (Oppo Reno 16, ColorOS) and its settings are in English.** Name Android menus and buttons in English
-  (Settings → Apps → …), even in a German answer.
+- **The phone (Galaxy S25, One UI) and its settings are in English.** Name Android menus and buttons in English
+  (Settings → Apps → …), even in a German answer. Setting up a new phone: the checklist in `docs/LAUNCHER.md`
+  ("Neues Handy") – keep it current when something about the phone setup is learned.
 - **One interaction per job, everywhere.** Switching views = a row of chips; a sideways swipe moves to the
   neighbouring chip (`useSwipe`; the chip row itself is `data-swipe`), the picked chip scrolls into view
   (`useScrollToPressed`) and the content slides in from that side. Press and hold edits (chips, tiles). Sheets
