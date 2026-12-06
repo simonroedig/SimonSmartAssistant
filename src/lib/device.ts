@@ -25,6 +25,8 @@ export type DevicePrefs = {
   recentApps: boolean;
   /** TV: the remote's arrow keys move between buttons, with a clear focus frame. */
   remote: boolean;
+  /** Android launcher: Home shows a bar from this battery level on (0 = never). */
+  batteryWarning: number;
 };
 
 export const DEFAULT_DEVICE_PREFS: DevicePrefs = {
@@ -37,6 +39,7 @@ export const DEFAULT_DEVICE_PREFS: DevicePrefs = {
   screensaverDelay: 2,
   recentApps: false,
   remote: false,
+  batteryWarning: 15,
 };
 
 export const DEVICE_STORAGE_KEY = "ssa:device";

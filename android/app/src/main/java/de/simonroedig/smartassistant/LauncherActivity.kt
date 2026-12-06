@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
@@ -36,6 +38,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -81,6 +84,11 @@ class LauncherActivity : ComponentActivity() {
         }
     private val dashboard: Uri = Uri.parse(BuildConfig.DASHBOARD_URL)
     private val prefs by lazy { getSharedPreferences("launcher", MODE_PRIVATE) }
+
+    // The battery for the page's low-battery bar – only listened to while the launcher is shown.
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = bridge.batteryChanged(intent)
+    }
 
     private val packageCallback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(packageName: String, user: UserHandle) = appsChanged()
@@ -220,12 +228,21 @@ class LauncherActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                batteryReceiver,
+                android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
         // The time limits stop counting the app just left.
         FilterService.instance?.launcherShown()
         if (offline.isShown) retry()
     }
 
     override fun onPause() {
+        runCatching { unregisterReceiver(batteryReceiver) }
         endTouch()
         webView.onPause()
         CookieManager.getInstance().flush()

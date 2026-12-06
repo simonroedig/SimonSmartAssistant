@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { PhoneLimit } from "./app-limits";
+import type { Battery } from "./battery";
 import type { PhoneSection } from "./sections";
 
 /**
@@ -105,6 +106,8 @@ type State = {
   recent: RecentApps | null;
   filter: AppFilter | null;
   update: UpdateStatus;
+  /** The phone's battery (launchers that say "battery"); then kept up to date while shown. */
+  battery: Battery | null;
 };
 
 const APPS_KEY = "ssa:launcher-apps";
@@ -117,6 +120,7 @@ let state: State = {
   recent: null,
   filter: null,
   update: "idle",
+  battery: null,
 };
 const subscribers = new Set<() => void>();
 
@@ -178,7 +182,22 @@ export async function connectLauncher() {
       // Asked again next time.
     }
   }
+  if (state.features.includes("battery")) {
+    if (!watchingBattery) {
+      watchingBattery = true;
+      onLauncherEvent((event) => {
+        if (event.type === "battery") setState({ battery: batteryOf(event) });
+      });
+    }
+    setState({ battery: batteryOf(await request("battery")) });
+  }
   await refreshApps();
+}
+
+let watchingBattery = false;
+
+function batteryOf(data: Record<string, unknown> | null): Battery | null {
+  return data && typeof data.level === "number" ? { level: data.level, charging: data.charging === true } : null;
 }
 
 export async function refreshApps() {

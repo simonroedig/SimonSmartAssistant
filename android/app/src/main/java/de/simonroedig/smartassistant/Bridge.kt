@@ -1,9 +1,13 @@
 package de.simonroedig.smartassistant
 
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.webkit.WebView
+import androidx.core.content.ContextCompat
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
@@ -45,8 +49,18 @@ class Bridge(
                         .put("version", BuildConfig.VERSION_CODE)
                         .put("versionName", BuildConfig.VERSION_NAME)
                         // What this version can do beyond the basics (older ones don't say).
-                        .put("features", JSONArray(listOf("recent", "appfilter", "applimits", "sections"))),
+                        .put("features", JSONArray(listOf("recent", "appfilter", "applimits", "sections", "battery"))),
                 )
+            // The battery right now (from then on it comes as "battery" events while shown).
+            "battery" -> {
+                val sticky = ContextCompat.registerReceiver(
+                    activity,
+                    null,
+                    IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                    ContextCompat.RECEIVER_NOT_EXPORTED,
+                )
+                reply(id, batteryOf(sticky) ?: JSONObject())
+            }
             "apps" -> background.execute {
                 val list = runCatching { apps.list() }.getOrNull()
                 main.post { reply(id, JSONObject().put("apps", list)) }
@@ -130,6 +144,29 @@ class Bridge(
     }
 
     /** An event for the page (ignored until the page has said hello). */
+    private var lastBattery: String? = null
+
+    /** The battery changed (level or charging – not every voltage or temperature step). */
+    fun batteryChanged(intent: Intent) {
+        val battery = batteryOf(intent) ?: return
+        val key = battery.toString()
+        if (key == lastBattery) return
+        lastBattery = key
+        send(battery.put("type", "battery"))
+    }
+
+    private fun batteryOf(intent: Intent?): JSONObject? {
+        intent ?: return null
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) return null
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL ||
+            intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        return JSONObject().put("level", level * 100 / scale).put("charging", charging)
+    }
+
     fun send(event: JSONObject) {
         main.post { page?.postMessage(event.toString()) }
     }

@@ -30,25 +30,27 @@ async function fakeLauncher(
         }
         const answer =
           message.type === "hello"
-            ? { version: 3, versionName: "1.3", features: ["recent", "appfilter", "applimits", "sections"] }
-            : message.type === "appFilter"
-              ? { enabled: w.__filterOn === true, blocked: (w.__blocked as string[]) ?? [] }
-              : message.type === "capturedScreen"
-                ? { capturing: false, text: w.__captured ?? "" }
-                : message.type === "recent"
-                  ? w.__usageAllowed
-                    ? { allowed: true, apps: ["com.whatsapp", "de.bank", "com.android.systemui"] }
-                    : { allowed: false, apps: [] }
-                  : message.type === "apps"
-                    ? {
-                        apps: [
-                          { id: "w|0", label: "WhatsApp", package: "com.whatsapp", icon: icon("#25d366") },
-                          { id: "f|0", label: "Firefox", package: "org.mozilla.firefox", icon: icon("#ff7139") },
-                          { id: "b|0", label: "Bank", package: "de.bank", icon: icon("#1d4ed8") },
-                          ...extra.map((app) => ({ ...app, icon: icon("#7d4698") })),
-                        ],
-                      }
-                    : { ok: true };
+            ? { version: 3, versionName: "1.3", features: ["recent", "appfilter", "applimits", "sections", "battery"] }
+            : message.type === "battery"
+              ? ((w.__battery as object) ?? { level: 80, charging: false })
+              : message.type === "appFilter"
+                ? { enabled: w.__filterOn === true, blocked: (w.__blocked as string[]) ?? [] }
+                : message.type === "capturedScreen"
+                  ? { capturing: false, text: w.__captured ?? "" }
+                  : message.type === "recent"
+                    ? w.__usageAllowed
+                      ? { allowed: true, apps: ["com.whatsapp", "de.bank", "com.android.systemui"] }
+                      : { allowed: false, apps: [] }
+                    : message.type === "apps"
+                      ? {
+                          apps: [
+                            { id: "w|0", label: "WhatsApp", package: "com.whatsapp", icon: icon("#25d366") },
+                            { id: "f|0", label: "Firefox", package: "org.mozilla.firefox", icon: icon("#ff7139") },
+                            { id: "b|0", label: "Bank", package: "de.bank", icon: icon("#1d4ed8") },
+                            ...extra.map((app) => ({ ...app, icon: icon("#7d4698") })),
+                          ],
+                        }
+                      : { ok: true };
         setTimeout(() => listeners.forEach((l) => l({ data: JSON.stringify({ ...answer, id: message.id }) })), 5);
       },
       addEventListener(_type: string, listener: (event: { data: string }) => void) {
@@ -424,6 +426,41 @@ test("launcher: a web app pinned from a browser opens like an app, outside the p
   const section = page.locator("section").filter({ hasText: "Blocked apps" }).first();
   await section.getByLabel("Add an app to block").fill("YT");
   await expect(section.getByText("No app called “YT”.")).toBeVisible();
+});
+
+test("launcher: a low battery shows on Home, more urgent lower down, gone while charging", async ({ page }) => {
+  await fakeLauncher(page);
+  await page.addInitScript(() => {
+    (window as unknown as { __battery: object }).__battery = { level: 12, charging: false };
+  });
+  await page.goto("/");
+  const bar = page.getByRole("status").filter({ hasText: "Battery" });
+  await expect(bar).toContainText("Battery 12%");
+  await expect(bar).toHaveAttribute("data-battery", "low");
+  // Right below the search.
+  const search = (await page.getByRole("search").boundingBox())!;
+  expect((await bar.boundingBox())!.y).toBeGreaterThan(search.y);
+
+  const emit = (battery: object) =>
+    page.evaluate((b) => (window as unknown as { __launcherEmit: (e: object) => void }).__launcherEmit(b), {
+      type: "battery",
+      ...battery,
+    });
+  await emit({ level: 4, charging: false });
+  await expect(bar).toHaveAttribute("data-battery", "critical");
+  await emit({ level: 4, charging: true });
+  await expect(bar).toBeHidden();
+
+  // Settings → Android launcher: from which level on (or never).
+  const level = page.getByRole("radiogroup", { name: "Low battery warning" });
+  await page.goto("/settings");
+  await level.getByRole("radio", { name: "Off" }).click();
+  await page.goto("/");
+  await expect(page.getByRole("search")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Battery" })).toBeHidden();
+  await page.goto("/settings");
+  await level.getByRole("radio", { name: "15%" }).click();
+  await expect(level.getByRole("radio", { name: "15%" })).toBeChecked();
 });
 
 test("launcher: a newer app version is offered on the home screen", async ({ page }) => {

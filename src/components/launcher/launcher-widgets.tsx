@@ -1,15 +1,30 @@
 "use client";
 
-import { AlertTriangle, Ban, Download, Globe, House, Lock, Search, ShieldBan, Smartphone, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Ban,
+  BatteryLow,
+  BatteryWarning,
+  Download,
+  Globe,
+  House,
+  Lock,
+  Search,
+  ShieldBan,
+  Smartphone,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Row, Section } from "@/components/settings/section";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { useBlockApp, useBlockedApps } from "@/data/blocked-apps";
 import { newId } from "@/data/core";
 import { useDevicePrefs } from "@/hooks/use-device-prefs";
 import { rankApps } from "@/lib/app-search";
+import { BATTERY_WARNING_OPTIONS, type BatteryAlert, batteryAlert } from "@/lib/battery";
 import {
   installedApps,
   type LauncherApp,
@@ -23,6 +38,62 @@ import { FIELD_FOCUS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 import { useLauncherUpdate } from "./launcher-sync";
 import { FIELD_BUTTON } from "@/components/ui/input";
+
+const BATTERY_LOOK: Record<BatteryAlert, { bar: string; fill: string; text: string; say: string }> = {
+  low: {
+    bar: "border-amber-500/35 bg-amber-500/10",
+    fill: "bg-amber-500/14 dark:bg-amber-400/14",
+    text: "text-amber-700 dark:text-amber-200",
+    say: "Charge it soon",
+  },
+  lower: {
+    bar: "border-orange-500/45 bg-orange-500/14",
+    fill: "bg-orange-500/18 dark:bg-orange-400/18",
+    text: "text-orange-700 dark:text-orange-200",
+    say: "Plug it in now",
+  },
+  critical: {
+    bar: "border-rose-500/55 bg-rose-500/16",
+    fill: "bg-rose-500/22 dark:bg-rose-400/22",
+    text: "text-rose-700 dark:text-rose-200",
+    say: "Charge it right now",
+  },
+};
+
+/**
+ * Launcher app, home screen: the battery is low – as tall as the search, tinted in the
+ * page's glass, warmer and more urgent the lower it gets (amber → orange → rose). Gone
+ * while charging. From which level on is set in Settings → Android launcher.
+ */
+export function BatteryBar({ className }: { className?: string }) {
+  const isLauncher = useIsLauncher();
+  const { battery } = useLauncherState();
+  const [device] = useDevicePrefs();
+  const alert = isLauncher ? batteryAlert(battery, device.batteryWarning) : null;
+  if (!alert || !battery) return null;
+  const look = BATTERY_LOOK[alert];
+  const Icon = alert === "low" ? BatteryLow : BatteryWarning;
+  return (
+    <div
+      role="status"
+      data-battery={alert}
+      className={cn(
+        "relative flex h-12 items-center gap-2.5 overflow-hidden rounded-2xl border px-4 shadow-(--shadow-card) backdrop-blur-md",
+        look.bar,
+        look.text,
+        className,
+      )}
+    >
+      {/* What's left, as a quiet fill behind the words. */}
+      <span aria-hidden className={cn("absolute inset-y-0 left-0", look.fill)} style={{ width: `${battery.level}%` }} />
+      <Icon className={cn("relative size-[18px] shrink-0", alert === "critical" && "animate-pulse")} />
+      <span className="relative min-w-0 truncate text-[0.95rem]">
+        <span className="font-semibold tabular">Battery {battery.level}%</span>
+        <span className="opacity-80"> · {look.say}</span>
+      </span>
+    </div>
+  );
+}
 
 /** Launcher app, home screen: type and search the web in the phone's default browser. */
 export function WebSearchBar({ className }: { className?: string }) {
@@ -333,6 +404,17 @@ export function LauncherSection() {
                 checked={device.recentApps}
                 onCheckedChange={(recentApps) => setDevice({ recentApps })}
                 label="Recently used apps"
+              />
+            </Row>
+          )}
+          {features.includes("battery") && (
+            <Row label="Low battery warning" hint="A bar on Home from this level on – more urgent the lower it gets">
+              <Segmented
+                size="sm"
+                label="Low battery warning"
+                value={device.batteryWarning}
+                onChange={(batteryWarning) => setDevice({ batteryWarning })}
+                options={BATTERY_WARNING_OPTIONS.map((v) => ({ value: v as number, label: v === 0 ? "Off" : `${v}%` }))}
               />
             </Row>
           )}
