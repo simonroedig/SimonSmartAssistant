@@ -241,10 +241,14 @@ export function withTaken(
   return next;
 }
 
-/** "2× Omega-3" – the count only when more than one. */
+/** "1× Omega-3" – always with the count, so it's sure how many. */
 export function doseLabel(dose: { item: Supplement; count: number }): string {
-  return dose.count > 1 ? `${dose.count}× ${dose.item.name}` : dose.item.name;
+  return `${dose.count}× ${dose.item.name}`;
 }
+
+/** At a glance: the time of day and the season as a small picture. */
+export const SLOT_EMOJI: Record<SupplementSlot, string> = { morning: "🌅", evening: "🌙" };
+export const SEASON_EMOJI: Record<Season, string> = { winter: "❄️", summer: "☀️" };
 
 /** For an AI: the format of a plan, to make one from labels and a schedule. */
 export const SUPPLEMENT_FORMAT = `Turn my supplement plan into this JSON (English, short; keep the label tables as they are). Answer with the JSON only.

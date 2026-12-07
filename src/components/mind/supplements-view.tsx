@@ -19,6 +19,8 @@ import {
   isOtherDay,
   readPlan,
   type Season,
+  SEASON_EMOJI,
+  SLOT_EMOJI,
   seasonOf,
   SUPPLEMENT_FORMAT,
   type Supplement,
@@ -76,7 +78,7 @@ export function SupplementsView() {
       <Card className="gap-3 p-4" aria-label="Today">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <h2 className="font-semibold">
-            {formatWeekdayShort(fromDayKey(day))} · {SEASON_NAME[season]}
+            {formatWeekdayShort(fromDayKey(day))} · {SEASON_EMOJI[season]} {SEASON_NAME[season]}
           </h2>
           <span className="text-sm text-faint">{other ? "an every-other day" : "not an every-other day"}</span>
         </div>
@@ -96,10 +98,21 @@ export function SupplementsView() {
               >
                 <CheckCircle checked={done} tone="teal" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">{SLOT_NAME[slot]}</span>
-                  <span className={cn("block text-sm", done ? "text-faint line-through" : "text-muted")}>
-                    {doses.length ? doses.map(doseLabel).join(" · ") : "Nothing"}
+                  <span className="block text-sm font-semibold">
+                    {SLOT_EMOJI[slot]} {SLOT_NAME[slot]}
                   </span>
+                  {doses.length ? (
+                    doses.map((dose) => (
+                      <span
+                        key={dose.item.id}
+                        className={cn("block text-sm", done ? "text-faint line-through" : "text-muted")}
+                      >
+                        {doseLabel(dose)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="block text-sm text-faint">Nothing</span>
+                  )}
                 </span>
               </button>
             );
@@ -188,7 +201,7 @@ function SeasonPlan({ plan, season, current }: { plan: SupplementPlan; season: S
       className={cn("rounded-2xl p-3", current ? cn(MIND_TONE.soft, "ring-2 ring-teal-500/60 ring-inset") : "bg-fg/4")}
     >
       <p className="mb-1.5 text-sm font-semibold">
-        {SEASON_NAME[season]}
+        {SEASON_EMOJI[season]} {SEASON_NAME[season]}
         {current && <span className={cn("ml-1.5 text-xs font-medium", MIND_TONE.text)}>now</span>}
         <span className="ml-1.5 text-xs font-normal text-faint">
           {season === "winter" ? monthRange(plan.winterMonths) : `${12 - months} months`}
@@ -196,7 +209,9 @@ function SeasonPlan({ plan, season, current }: { plan: SupplementPlan; season: S
       </p>
       {SLOTS.map((slot) => (
         <div key={slot} className="mt-1">
-          <p className={SMALL_HEAD}>{SLOT_NAME[slot]}</p>
+          <p className={SMALL_HEAD}>
+            {SLOT_EMOJI[slot]} {SLOT_NAME[slot]}
+          </p>
           <ul className="text-sm">
             {of(slot).map((dose, i) => (
               <DoseLine key={i} dose={dose} plan={plan} />
