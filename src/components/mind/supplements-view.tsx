@@ -85,9 +85,13 @@ export function SupplementsView() {
             const doses = dosesFor(plan, day, slot, prefs.away, season);
             const done = taken.includes(slot);
             return (
-              <div key={slot} data-slot={slot} className={SLOT_BOX}>
+              <div
+                key={slot}
+                data-slot={slot}
+                className={cn(SLOT_BOX, done && cn(MIND_TONE.soft, "border-transparent shadow-none"))}
+              >
                 <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-2.5 py-1.5">
-                  <SlotHead slot={slot} />
+                  <SlotHead slot={slot} done={done} />
                   <DoseList doses={doses} done={done} />
                 </div>
                 <TakenButton

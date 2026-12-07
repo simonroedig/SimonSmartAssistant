@@ -26,8 +26,8 @@ export const SUPPLEMENTS_HREF = "/mind?tab=supplements";
 export const SLOT_BOX =
   "relative flex items-stretch gap-1.5 overflow-hidden rounded-2xl border border-line bg-surface-strong p-1.5 shadow-(--shadow-card)";
 
-/** "🌙 Evening · ❄️ Winter" (the season left out where it's said already). */
-export function SlotHead({ slot, season }: { slot: SupplementSlot; season?: Season }) {
+/** "🌙 Evening · ❄️ Winter" (the season left out where it's said already), "· taken" once done. */
+export function SlotHead({ slot, season, done }: { slot: SupplementSlot; season?: Season; done?: boolean }) {
   return (
     <span className="flex items-center gap-2 text-sm">
       <Pill className={cn("size-4 shrink-0", MIND_TONE.text)} />
@@ -41,6 +41,7 @@ export function SlotHead({ slot, season }: { slot: SupplementSlot; season?: Seas
             · {SEASON_EMOJI[season]} {season === "winter" ? "Winter" : "Summer"}
           </span>
         )}
+        {done && <span className={cn("font-semibold", MIND_TONE.text)}> · taken</span>}
       </span>
     </span>
   );
@@ -83,12 +84,17 @@ export function TakenButton({
       transition={{ type: "spring", stiffness: 600, damping: 18 }}
       className={cn(
         "ui-action flex w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold disabled:opacity-45",
-        MIND_TONE.soft,
-        MIND_TONE.text,
+        // Done: solid, with a white tick – unmistakably different from "still to take".
+        done ? MIND_TONE.solid : cn(MIND_TONE.soft, MIND_TONE.text),
       )}
     >
-      <CheckCircle checked={done} tone="teal" strong className="size-8 [&_svg]:size-5" />
-      Taken
+      <CheckCircle
+        checked={done}
+        tone="teal"
+        strong
+        className={cn("size-8 [&_svg]:size-5", done && "border-transparent bg-transparent text-current")}
+      />
+      {done ? "Done" : "Taken"}
     </motion.button>
   );
 }
