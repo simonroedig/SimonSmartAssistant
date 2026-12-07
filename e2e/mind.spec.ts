@@ -228,11 +228,8 @@ test("supplements: a plan pasted in, at home or not, and on Home until ticked of
   await expect(tab).toHaveText("");
   await tab.click();
   await expect(page).toHaveURL(/tab=supplements/);
-  const existing = page.getByRole("button", { name: "Replace plan…" });
   const paste = page.getByLabel("Plan (JSON)");
-  await expect(existing.or(paste)).toBeVisible();
-  if (await existing.isVisible()) await existing.click();
-
+  await expect(paste).toBeVisible();
   await paste.fill("no json");
   await page.getByRole("button", { name: "Save plan" }).click();
   await expect(page.getByText("That isn't JSON")).toBeVisible();
@@ -241,7 +238,7 @@ test("supplements: a plan pasted in, at home or not, and on Home until ticked of
 
   const today = page.getByRole("region", { name: "Today" });
   await expect(today).toContainText(`Alpha ${stamp}`);
-  await expect(page.getByRole("region", { name: "Plan" })).toContainText(`As needed: Zeta ${stamp}`);
+  await expect(page.getByRole("region", { name: "Plan", exact: true })).toContainText(`As needed: Zeta ${stamp}`);
   // A supplement's label a tap away.
   const alpha = page.getByRole("article", { name: `Alpha ${stamp}` });
   await alpha.getByRole("button", { name: new RegExp(`Alpha ${stamp}`) }).click();
@@ -266,12 +263,19 @@ test("supplements: a plan pasted in, at home or not, and on Home until ticked of
   await bar.getByRole("button", { name: "Taken" }).click();
   await expect(bar).toBeHidden();
 
-  // Ticked off in the tab too; then the made-up plan goes again.
+  // Ticked off in the tab too – looking like on Home; the plan readable at the bottom.
   await page.goto("/mind?tab=supplements");
   await expect(today.getByRole("button", { pressed: true })).toHaveCount(1);
-  await page.getByRole("button", { name: "Replace plan…" }).click();
+  await expect(paste).toHaveValue(new RegExp(`"name": "Alpha ${stamp}"`));
+  // Changed right there.
+  await paste.fill((await paste.inputValue()).replace(`Beta ${stamp}`, `Bravo ${stamp}`));
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.getByRole("article", { name: `Bravo ${stamp}` })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // Then the made-up plan goes again.
   await page.getByRole("button", { name: "Remove plan" }).click();
-  await expect(paste).toBeVisible();
+  await expect(today).toBeHidden();
   await page.reload();
-  await expect(paste).toBeVisible();
+  await expect(paste).toHaveValue("");
 });

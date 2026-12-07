@@ -5,7 +5,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CheckCircle } from "@/components/ui/check-circle";
 import { Textarea } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
@@ -14,7 +13,6 @@ import { useNow } from "@/hooks/use-now";
 import { formatWeekdayShort, fromDayKey } from "@/lib/date";
 import {
   type Dose,
-  doseLabel,
   dosesFor,
   isOtherDay,
   readPlan,
@@ -30,6 +28,7 @@ import {
 } from "@/lib/supplements";
 import { cn } from "@/lib/utils";
 import { MIND_TONE } from "./mind-parts";
+import { DoseList, SLOT_BOX, SlotHead, TakenButton } from "./supplement-bar";
 
 const SLOTS: SupplementSlot[] = ["morning", "evening"];
 const SLOT_NAME: Record<SupplementSlot, string> = { morning: "Morning", evening: "Evening" };
@@ -46,25 +45,23 @@ const SMALL_HEAD = "text-xs font-semibold tracking-wide text-faint uppercase";
 export function SupplementsView() {
   const { prefs, isLoading, save, setTaken } = useSupplements();
   const now = useNow("minute");
-  const [replacing, setReplacing] = useState(false);
   if (isLoading || !now) return <div className="skeleton h-48 rounded-(--radius-card)" />;
   const plan = prefs.plan;
-  if (!plan || replacing)
-    return (
-      <PlanImport
-        replacing={Boolean(plan)}
-        onCancel={() => setReplacing(false)}
-        onRemove={() => {
-          save({ plan: null, away: [], taken: {} });
-          setReplacing(false);
-        }}
-        onPlan={(next) => {
-          // Ticks and "not at home" stay for the supplements still in it.
-          save({ plan: next, away: prefs.away.filter((id) => next.items.some((i) => i.id === id)) });
-          setReplacing(false);
-        }}
-      />
-    );
+  const editor = (
+    <PlanEditor
+      plan={plan}
+      onPlan={(next) =>
+        // "Not at home" stays for the supplements still in it.
+        save({ plan: next, away: prefs.away.filter((id) => next.items.some((i) => i.id === id)) })
+      }
+      onRemove={() => {
+        const before = prefs;
+        save({ plan: null, away: [], taken: {} });
+        toast("Plan removed", { action: { label: "Undo", onClick: () => save(before) } });
+      }}
+    />
+  );
+  if (!plan) return editor;
 
   const day = supplementDay(now, prefs.morningFrom);
   const season = seasonOf(plan, day);
@@ -88,33 +85,19 @@ export function SupplementsView() {
             const doses = dosesFor(plan, day, slot, prefs.away, season);
             const done = taken.includes(slot);
             return (
-              <button
-                key={slot}
-                type="button"
-                aria-pressed={done}
-                disabled={doses.length === 0}
-                onClick={() => setTaken(day, slot, !done)}
-                className="flex items-center gap-3 rounded-2xl bg-fg/4 px-3 py-2.5 text-left transition-colors hover:bg-fg/7 disabled:opacity-55"
-              >
-                <CheckCircle checked={done} tone="teal" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">
-                    {SLOT_EMOJI[slot]} {SLOT_NAME[slot]}
-                  </span>
-                  {doses.length ? (
-                    doses.map((dose) => (
-                      <span
-                        key={dose.item.id}
-                        className={cn("block text-sm", done ? "text-faint line-through" : "text-muted")}
-                      >
-                        {doseLabel(dose)}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="block text-sm text-faint">Nothing</span>
-                  )}
-                </span>
-              </button>
+              <div key={slot} data-slot={slot} className={SLOT_BOX}>
+                <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-2.5 py-1.5">
+                  <SlotHead slot={slot} />
+                  <DoseList doses={doses} done={done} />
+                </div>
+                <TakenButton
+                  aria-label={`${SLOT_NAME[slot]} taken`}
+                  aria-pressed={done}
+                  done={done}
+                  disabled={doses.length === 0}
+                  onClick={() => setTaken(day, slot, !done)}
+                />
+              </div>
             );
           })}
         </div>
@@ -174,11 +157,7 @@ export function SupplementsView() {
       </Card>
 
       {plan.footnotes && <p className="px-1 text-xs whitespace-pre-line text-faint">{plan.footnotes}</p>}
-      <div>
-        <Button variant="ghost" size="sm" onClick={() => setReplacing(true)}>
-          Replace plan…
-        </Button>
-      </div>
+      {editor}
     </div>
   );
 }
@@ -196,10 +175,7 @@ function SeasonPlan({ plan, season, current }: { plan: SupplementPlan; season: S
     plan.doses.filter((d) => d.slot === slot && (!d.seasons || d.seasons.includes(season)));
   const months = plan.winterMonths.length;
   return (
-    <div
-      data-season={season}
-      className={cn("rounded-2xl p-3", current ? cn(MIND_TONE.soft, "ring-2 ring-teal-500/60 ring-inset") : "bg-fg/4")}
-    >
+    <div data-season={season} className="rounded-2xl bg-fg/4 p-3">
       <p className="mb-1.5 text-sm font-semibold">
         {SEASON_EMOJI[season]} {SEASON_NAME[season]}
         {current && <span className={cn("ml-1.5 text-xs font-medium", MIND_TONE.text)}>now</span>}
@@ -229,7 +205,7 @@ function DoseLine({ dose, plan }: { dose: Dose; plan: SupplementPlan }) {
   if (!item) return null;
   return (
     <li>
-      {doseLabel({ item, count: dose.count })}
+      <span className={cn("font-semibold tabular", MIND_TONE.text)}>{dose.count}×</span> {item.name}
       {dose.everyOtherDay && <span className="text-faint"> · every other day</span>}
     </li>
   );
@@ -336,79 +312,105 @@ function Detail({ head, children }: { head: string; children: React.ReactNode })
   );
 }
 
+/** The plan as it's stored, readable as JSON (with the empty fields left out). */
+function planJson(plan: SupplementPlan | null): string {
+  return plan ? JSON.stringify(plan, null, 2) : "";
+}
+
 /**
- * The plan comes in as JSON – made by an AI from the labels and the schedule (the format is
- * one tap away). It lives in the account, never in the app's code.
+ * The plan as JSON – pasted in (made by an AI from the labels and the schedule; the format is
+ * one tap away), looked at and changed here at the bottom. It lives in the account, never in
+ * the app's code.
  */
-function PlanImport({
-  replacing,
-  onCancel,
-  onRemove,
+function PlanEditor({
+  plan,
   onPlan,
+  onRemove,
 }: {
-  replacing: boolean;
-  onCancel: () => void;
-  onRemove: () => void;
+  plan: SupplementPlan | null;
   onPlan: (plan: SupplementPlan) => void;
+  onRemove: () => void;
 }) {
-  const [text, setText] = useState("");
+  // What's typed, until saved; untouched, it follows the stored plan.
+  const [draft, setDraft] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const add = () => {
+  const stored = planJson(plan);
+  const text = draft ?? stored;
+  const changed = draft !== null && draft.trim() !== stored.trim();
+  const saveDraft = () => {
     const read = readPlan(text);
     if ("problem" in read) setProblem(read.problem);
     else {
       onPlan(read.plan);
+      setDraft(null);
       toast(`Plan with ${read.plan.items.length} supplements saved`);
     }
   };
+  const copy = (value: string, done: string) =>
+    void navigator.clipboard
+      .writeText(value)
+      .then(() => toast(done))
+      .catch(() => toast("Couldn't copy"));
   return (
     <Card className="gap-3 p-4" aria-label="Supplement plan">
       <div className="flex items-center gap-2">
         <Pill className={cn("size-5", MIND_TONE.text)} />
-        <h2 className="font-semibold">{replacing ? "Replace the plan" : "Your supplement plan"}</h2>
+        <h2 className="font-semibold">{plan ? "The plan as JSON" : "Your supplement plan"}</h2>
       </div>
       <p className="text-sm text-muted">
-        Paste your plan as JSON. Easiest: copy the format, give it to an AI with your labels and schedule, and paste its
-        answer here. Then Home reminds you in the morning and the evening.
+        {plan
+          ? "Change it here – or copy it with the format to an AI, say what should change and paste its answer."
+          : "Paste your plan as JSON. Easiest: copy the format, give it to an AI with your labels and schedule, and paste its answer here. Then Home reminds you in the morning and the evening."}
       </p>
-      <Button
-        variant="secondary"
-        size="sm"
-        className="self-start"
-        onClick={() =>
-          void navigator.clipboard
-            .writeText(SUPPLEMENT_FORMAT)
-            .then(() => toast("Format copied"))
-            .catch(() => toast("Couldn't copy"))
-        }
-      >
-        <ClipboardCopy />
-        Copy format for an AI
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" size="sm" onClick={() => copy(SUPPLEMENT_FORMAT, "Format copied")}>
+          <ClipboardCopy />
+          Copy format for an AI
+        </Button>
+        {plan && (
+          <Button variant="secondary" size="sm" onClick={() => copy(stored, "Plan copied")}>
+            <ClipboardCopy />
+            Copy plan
+          </Button>
+        )}
+      </div>
       <Textarea
         value={text}
         onChange={(e) => {
-          setText(e.target.value);
+          setDraft(e.target.value);
           setProblem(null);
         }}
         aria-label="Plan (JSON)"
         placeholder='{ "items": [...], "doses": [...] }'
-        rows={6}
+        rows={plan ? 12 : 6}
+        spellCheck={false}
         className="font-mono text-xs"
       />
       {problem && <p className="text-sm text-amber-700 dark:text-amber-300">{problem}</p>}
-      <div className="flex gap-2">
-        {replacing && (
-          <>
-            <Button variant="ghost" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={onRemove}>
-              Remove plan
-            </Button>
-          </>
+      <div className="flex flex-wrap items-center gap-2">
+        {plan && (
+          <Button variant="danger" size="sm" onClick={onRemove}>
+            Remove plan
+          </Button>
         )}
-        <Button disabled={!text.trim()} className={cn("ml-auto", MIND_TONE.solid)} onClick={add}>
+        {changed && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setDraft(null);
+              setProblem(null);
+            }}
+          >
+            Discard changes
+          </Button>
+        )}
+        <Button
+          size="sm"
+          disabled={plan ? !changed : !text.trim()}
+          className={cn("ml-auto", MIND_TONE.solid)}
+          onClick={saveDraft}
+        >
           Save plan
         </Button>
       </div>
