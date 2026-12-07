@@ -10,6 +10,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { useToday } from "@/hooks/use-today";
 import { BatteryBar, LauncherUpdateBanner, WebSearchBar } from "@/components/launcher/launcher-widgets";
 import { ClockBar } from "@/components/work/clock-bar";
+import { SupplementBar } from "@/components/mind/supplement-bar";
 import { ClockHero } from "./clock-hero";
 
 /**
@@ -30,6 +31,7 @@ export function Dashboard() {
             clocking in and out for work (if switched on) and app updates – then the weather. */}
         <WebSearchBar />
         <BatteryBar />
+        <SupplementBar />
         <ClockBar />
         <LauncherUpdateBanner />
         <WeatherSummary className="md:hidden" />

@@ -106,6 +106,7 @@ export const TOAST_TONE = {
     "[--toast-action:var(--color-yellow-400)] [--toast-action-fg:var(--color-yellow-950)] dark:[--toast-action:var(--color-yellow-300)]",
   orange:
     "[--toast-action:var(--color-orange-400)] [--toast-action-fg:var(--color-orange-950)] dark:[--toast-action:var(--color-orange-300)]",
+  teal: "[--toast-action:var(--color-teal-500)] [--toast-action-fg:white] dark:[--toast-action:var(--color-teal-300)] dark:[--toast-action-fg:var(--color-teal-950)]",
   fuchsia:
     "[--toast-action:var(--color-fuchsia-500)] [--toast-action-fg:white] dark:[--toast-action:var(--color-fuchsia-300)] dark:[--toast-action-fg:var(--color-fuchsia-950)]",
 } as const;

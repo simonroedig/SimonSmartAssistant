@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** The section's colour: green for shopping, yellow for the backlog. */
-type CheckTone = "accent" | "emerald" | "yellow";
+type CheckTone = "accent" | "emerald" | "yellow" | "teal";
 
 const FILL: Record<CheckTone, string> = {
   accent: "bg-accent border-accent text-white",
   emerald: "bg-emerald-500 border-emerald-500 text-white",
+  teal: "bg-teal-500 border-teal-500 text-white dark:bg-teal-300 dark:border-teal-300 dark:text-teal-950",
   // Light yellow: a dark tick reads better on it.
   yellow: "bg-yellow-400 border-yellow-400 text-yellow-950 dark:bg-yellow-300 dark:border-yellow-300",
 };

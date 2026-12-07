@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Quote, SquarePlay, Undo2, Wind } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pill, Quote, SquarePlay, Undo2, Wind } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, useIsPresent, useMotionValue, useTransform } from "motion/react";
 import { type Ref, useMemo, useRef, useState } from "react";
@@ -25,11 +25,20 @@ import { FIELD_FOCUS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 import { ItemSheet, type ItemSheetState } from "./mind-sheets";
 import { MIND_TONE, ReminderCard, VideoTile } from "./mind-parts";
+import { SupplementsView } from "./supplements-view";
 
-type MindTab = "cards" | "videos" | "letgo";
-const TABS: MindTab[] = ["cards", "videos", "letgo"];
-const TAB_LABEL: Record<MindTab, string> = { cards: "Reminders", videos: "Videos", letgo: "Let go" };
-const TAB_ICON: Record<MindTab, LucideIcon> = { cards: Quote, videos: SquarePlay, letgo: Wind };
+type MindTab = "supplements" | "cards" | "videos" | "letgo";
+// Supplements first – but Mind opens on the reminders.
+const TABS: MindTab[] = ["supplements", "cards", "videos", "letgo"];
+const TAB_LABEL: Record<MindTab, string> = {
+  supplements: "Supplements",
+  cards: "Reminders",
+  videos: "Videos",
+  letgo: "Let go",
+};
+const TAB_ICON: Record<MindTab, LucideIcon> = { supplements: Pill, cards: Quote, videos: SquarePlay, letgo: Wind };
+/** Just the icon (like the Vault chip in Notes). */
+const ICON_ONLY: MindTab[] = ["supplements"];
 const LET_GO = NOTE_TEMPLATES.letgo;
 
 /** Phones: the same spot as the other pages' + (above the tab bar); elsewhere in the corner. */
@@ -97,7 +106,12 @@ export function MindView({ initialTab }: { initialTab?: string }) {
   );
   const row = useScrollToPressed(tab);
   const scroller = useScrollReset(tab);
-  const count: Record<MindTab, number> = { cards: cards.length, videos: videos.length, letgo: letGoOpen };
+  const count: Record<MindTab, number> = {
+    supplements: 0,
+    cards: cards.length,
+    videos: videos.length,
+    letgo: letGoOpen,
+  };
 
   const open = (kind: MindKind, item: MindItem | null) => setSheet({ kind, item });
 
@@ -124,6 +138,8 @@ export function MindView({ initialTab }: { initialTab?: string }) {
                   type="button"
                   role="tab"
                   aria-selected={tab === k}
+                  aria-label={ICON_ONLY.includes(k) ? TAB_LABEL[k] : undefined}
+                  title={ICON_ONLY.includes(k) ? TAB_LABEL[k] : undefined}
                   onClick={() => changeTab(k)}
                   className={cn(
                     CHIP,
@@ -132,7 +148,7 @@ export function MindView({ initialTab }: { initialTab?: string }) {
                   )}
                 >
                   <Icon className="size-4" />
-                  {TAB_LABEL[k]}
+                  {!ICON_ONLY.includes(k) && TAB_LABEL[k]}
                   {count[k] > 0 && <span className="text-xs tabular opacity-60">{count[k]}</span>}
                 </button>
               );
@@ -155,7 +171,9 @@ export function MindView({ initialTab }: { initialTab?: string }) {
               animate={{ x: 0 }}
               transition={{ duration: 0.22, ease: "easeOut" }}
             >
-              {tab === "letgo" ? (
+              {tab === "supplements" ? (
+                <SupplementsView />
+              ) : tab === "letgo" ? (
                 notes.isPending ? (
                   <Skeletons />
                 ) : (
@@ -178,7 +196,7 @@ export function MindView({ initialTab }: { initialTab?: string }) {
         </PageBody>
       </div>
 
-      {tab !== "letgo" && (
+      {(tab === "cards" || tab === "videos") && (
         <Fab
           aria-label={tab === "cards" ? "New reminder" : "Pin a video"}
           onClick={() => open(tab === "cards" ? "card" : "video", null)}

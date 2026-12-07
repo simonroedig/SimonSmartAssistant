@@ -199,3 +199,79 @@ test.describe("on a touch screen", () => {
     await expect(page.getByRole("tab", { name: /Reminders/ })).toHaveAttribute("aria-selected", "true");
   });
 });
+
+test("supplements: a plan pasted in, at home or not, and on Home until ticked off", async ({ page }) => {
+  // A made-up plan: something every morning and every evening, whatever the season.
+  const stamp = Date.now() % 100000;
+  const plan = {
+    general: "After a meal.",
+    items: [
+      {
+        id: "a",
+        name: `Alpha ${stamp}`,
+        kind: "Capsules",
+        label: { head: ["Content", "Amount"], rows: [["Alpha", "5 mg"]] },
+      },
+      { id: "b", name: `Beta ${stamp}` },
+      { id: "z", name: `Zeta ${stamp}`, asNeeded: true },
+    ],
+    doses: [
+      { item: "a", slot: "morning", count: 2 },
+      { item: "a", slot: "evening", count: 1 },
+      { item: "b", slot: "evening", count: 1, everyOtherDay: true },
+    ],
+  };
+  await page.goto("/mind");
+  await expect(page.getByRole("tab", { name: /Reminders/ })).toHaveAttribute("aria-selected", "true");
+  // First, just a pill.
+  const tab = page.getByRole("tab", { name: "Supplements" });
+  await expect(tab).toHaveText("");
+  await tab.click();
+  await expect(page).toHaveURL(/tab=supplements/);
+  const existing = page.getByRole("button", { name: "Replace plan…" });
+  const paste = page.getByLabel("Plan (JSON)");
+  await expect(existing.or(paste)).toBeVisible();
+  if (await existing.isVisible()) await existing.click();
+
+  await paste.fill("no json");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.getByText("That isn't JSON")).toBeVisible();
+  await paste.fill("```json\n" + JSON.stringify(plan) + "\n```");
+  await page.getByRole("button", { name: "Save plan" }).click();
+
+  const today = page.getByRole("region", { name: "Today" });
+  await expect(today).toContainText(`Alpha ${stamp}`);
+  await expect(page.getByRole("region", { name: "Plan" })).toContainText(`As needed: Zeta ${stamp}`);
+  // A supplement's label a tap away.
+  const alpha = page.getByRole("article", { name: `Alpha ${stamp}` });
+  await alpha.getByRole("button", { name: new RegExp(`Alpha ${stamp}`) }).click();
+  await expect(alpha.getByRole("cell", { name: "5 mg" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // Not at home: left out.
+  const beta = page.getByRole("switch", { name: `Beta ${stamp} at home` });
+  await beta.click();
+  await expect(beta).not.toBeChecked();
+  await expect(today).not.toContainText(`Beta ${stamp}`);
+
+  // On Home: what's due now, ticked off – with an Undo.
+  await page.goto("/");
+  const bar = page.locator("[data-supplements]");
+  await expect(bar).toContainText(`Alpha ${stamp}`);
+  await expect(bar).not.toContainText(`Beta ${stamp}`);
+  await bar.getByRole("button", { name: "Taken" }).click();
+  await expect(bar).toBeHidden();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(bar).toBeVisible();
+  await bar.getByRole("button", { name: "Taken" }).click();
+  await expect(bar).toBeHidden();
+
+  // Ticked off in the tab too; then the made-up plan goes again.
+  await page.goto("/mind?tab=supplements");
+  await expect(today.getByRole("button", { pressed: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "Replace plan…" }).click();
+  await page.getByRole("button", { name: "Remove plan" }).click();
+  await expect(paste).toBeVisible();
+  await page.reload();
+  await expect(paste).toBeVisible();
+});
