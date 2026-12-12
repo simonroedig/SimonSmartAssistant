@@ -94,6 +94,11 @@ test("launcher: Home switches to the apps; open, search and come back with the h
   await page.goBack();
   await expect(page).toHaveURL(/\/apps$/);
   await expect(page.getByRole("button", { name: "All apps A–Z" })).toBeVisible();
+  // While typing (keyboard up) it steps aside, and comes back afterwards.
+  await page.getByLabel("Search apps or the web").focus();
+  await expect(page.getByRole("button", { name: "All apps A–Z" })).toHaveCount(0);
+  await page.getByLabel("Search apps or the web").blur();
+  await expect(page.getByRole("button", { name: "All apps A–Z" })).toBeVisible();
   // The search sits above the floating tab bar, never behind it.
   const field = (await page.getByLabel("Search apps or the web").boundingBox())!;
   expect(field.y + field.height).toBeLessThanOrEqual((await tabs.boundingBox())!.y);
