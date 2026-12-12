@@ -75,12 +75,25 @@ test("launcher: Home switches to the apps; open, search and come back with the h
   // The status bar gets the dashboard's colours.
   await expect.poll(async () => (await sent(page)).find((m) => m.type === "theme")?.color).toBeTruthy();
 
-  // Home → apps (A–Z), and the tab now says "Apps".
+  // Home → apps, and the tab now says "Apps".
   await tabs.getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL(/\/apps$/);
   await expect(tabs.getByRole("link", { name: "Apps" })).toHaveAttribute("aria-current", "page");
   const apps = page.getByRole("list", { name: "Apps" });
+  // Calm: no wall of icons – typing finds an app, all apps A–Z are a level deeper.
+  await expect(page.getByText("Type to find an app")).toBeVisible();
+  await expect(apps).toHaveCount(0);
+  await page.getByRole("button", { name: "All apps A–Z" }).click();
   await expect(apps.getByRole("button")).toHaveText(["Bank", "Firefox", "WhatsApp"]);
+  await expect(page.getByRole("switch", { name: "Work apps" })).toHaveCount(0);
+  // Back: the arrow, or the back gesture – still in the apps.
+  await page.getByRole("button", { name: "Back to apps" }).click();
+  await expect(page.getByText("Type to find an app")).toBeVisible();
+  await page.getByRole("button", { name: "All apps A–Z" }).click();
+  await expect(apps).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/apps$/);
+  await expect(page.getByRole("button", { name: "All apps A–Z" })).toBeVisible();
   // The search sits above the floating tab bar, never behind it.
   const field = (await page.getByLabel("Search apps or the web").boundingBox())!;
   expect(field.y + field.height).toBeLessThanOrEqual((await tabs.boundingBox())!.y);
@@ -337,7 +350,7 @@ test("launcher: the main AI as a big tile and the work apps by the thumb – cho
   await page.goto("/apps");
   await expect(page.getByRole("search")).toBeVisible();
   await expect(work).toBeHidden();
-  await expect(page.getByRole("button", { name: "Claude", exact: true })).toHaveCount(1); // just in A–Z
+  await expect(page.getByRole("button", { name: "Claude, main AI" })).toHaveCount(0);
   // Back on for the next run.
   await page.goto("/settings");
   await section.getByRole("switch", { name: "Show the main AI" }).click();
@@ -390,6 +403,7 @@ test("launcher: block an app for good – confirm, no unblock, greyed out and no
 
   // In the apps list it's greyed out and a tap only says it's blocked.
   await page.goto("/apps");
+  await page.getByRole("button", { name: "All apps A–Z" }).click();
   await page.getByRole("list", { name: "Apps" }).getByRole("button", { name: "Tor Browser (blocked)" }).click();
   await expect(page.getByText("Tor Browser is blocked")).toBeVisible();
   expect((await sent(page)).some((m) => m.type === "launch" && m.app === tor.id)).toBe(false);
@@ -538,6 +552,7 @@ test("launcher: a web app pinned from a browser opens like an app, outside the p
   const web = { id: "shortcut:org.mozilla.firefox/yt|0", label: "YT", package: "org.mozilla.firefox", shortcut: true };
   await fakeLauncher(page, [web]);
   await page.goto("/apps");
+  await page.getByRole("button", { name: "All apps A–Z" }).click();
   const tile = page.getByRole("button", { name: "YT", exact: true });
   await tile.click();
   await expect.poll(async () => (await sent(page)).find((m) => m.type === "launch")?.app).toBe(web.id);

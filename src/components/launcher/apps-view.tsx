@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, BriefcaseBusiness, Globe, LayoutGrid, Search, X } from "lucide-react";
+import { Ban, BriefcaseBusiness, ChevronLeft, ChevronRight, Globe, LayoutGrid, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppLink } from "@/components/shell/app-link";
@@ -11,6 +11,8 @@ import { useAppsPage } from "@/data/apps-page";
 import { useBlockedApps } from "@/data/blocked-apps";
 import { useDevicePrefs } from "@/hooks/use-device-prefs";
 import { useLongPress } from "@/hooks/use-long-press";
+import { useSwipe } from "@/hooks/use-swipe";
+import { pushInPage } from "@/lib/history";
 import { type LauncherApp, launcher, refreshRecent, useIsLauncher, useLauncherState } from "@/lib/launcher";
 import { aiPackage, workGrid, workPackages } from "@/lib/apps-page";
 import { FIELD_FOCUS } from "@/lib/tones";
@@ -23,7 +25,6 @@ function AppTile({
   onOpen,
   blocked,
   compact,
-  small,
   className,
 }: {
   app: LauncherApp;
@@ -32,8 +33,6 @@ function AppTile({
   blocked?: boolean;
   /** Smaller, one line of name (the strip of apps used last). */
   compact?: boolean;
-  /** Smallest: the list of all apps (looked through rarely – searching is quicker). */
-  small?: boolean;
   className?: string;
 }) {
   // Press and hold: the system's app info (to uninstall, permissions, …).
@@ -60,7 +59,6 @@ function AppTile({
         className={cn(
           "flex w-full flex-col items-center gap-1.5 rounded-2xl px-1 py-2 transition-transform select-none [-webkit-touch-callout:none] active:scale-95",
           compact && "gap-1 py-1.5",
-          small && "gap-1 px-0 py-1",
         )}
       >
         <span className="relative">
@@ -69,7 +67,7 @@ function AppTile({
             <img
               src={app.icon}
               alt=""
-              className={cn(small ? "size-9" : compact ? "size-11" : "size-14", blocked && "opacity-40 grayscale")}
+              className={cn(compact ? "size-11" : "size-14", blocked && "opacity-40 grayscale")}
               draggable={false}
             />
           ) : (
@@ -77,7 +75,7 @@ function AppTile({
             <span
               className={cn(
                 "grid place-items-center rounded-full bg-surface-sunken text-lg font-semibold text-muted",
-                small ? "size-9 text-sm" : compact ? "size-11" : "size-14",
+                compact ? "size-11" : "size-14",
               )}
             >
               {app.label.slice(0, 1).toUpperCase()}
@@ -92,7 +90,7 @@ function AppTile({
         <span
           className={cn(
             "w-full text-center text-[0.72rem] leading-tight font-medium",
-            small ? "truncate text-[0.6rem]" : compact ? "truncate text-[0.68rem]" : "line-clamp-2",
+            compact ? "truncate text-[0.68rem]" : "line-clamp-2",
             blocked && "text-faint",
           )}
         >
@@ -341,7 +339,8 @@ function closeKeyboard() {
 }
 
 /**
- * The phone's apps, inside the launcher app: all apps A–Z, a search that
+ * The phone's apps, inside the launcher app: a search that finds them (by the thumb), all apps
+ * A–Z a level deeper (looked through rarely – typing is quicker), and a search that
  * filters them and searches the web in the default browser. Home in the tab bar switches
  * between the home screen and this page.
  */
@@ -370,6 +369,27 @@ export function AppsView() {
   useEffect(() => {
     if (term && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
   }, [term, shown.length]);
+
+  // All apps A–Z: a level deeper, with its own history entry – back, the back gesture or a
+  // swipe to the right return.
+  const [allOpen, setAllOpen] = useState(false);
+  useEffect(() => {
+    const onPop = () => setAllOpen(!!window.history.state?.appsAll);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const openAll = () => {
+    pushInPage({ appsAll: true });
+    setAllOpen(true);
+    if (scroller.current) scroller.current.scrollTop = 0;
+  };
+  const closeAll = () => {
+    if (window.history.state?.appsAll) window.history.back();
+    else setAllOpen(false);
+  };
+  const swipe = useSwipe((direction) => {
+    if (direction === -1) closeAll();
+  }, allOpen && !term);
 
   if (!isLauncher) {
     return (
@@ -406,24 +426,16 @@ export function AppsView() {
       <PageHeader
         title="Apps"
         subtitle={apps ? `${apps.length} apps` : undefined}
-        actions={apps && <WorkToggle apps={apps} />}
+        actions={apps && !allOpen && <WorkToggle apps={apps} />}
       />
       <PageBody className={FILL_BODY}>
         <div className="flex min-h-0 flex-1 flex-col">
           <div
             ref={scroller}
-            className="-mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-3"
+            className="-mx-4 flex min-h-0 flex-1 [touch-action:pan-y] flex-col overflow-y-auto overscroll-contain px-4 pb-3"
+            {...swipe}
           >
-            {apps === null ? (
-              <ul className="grid grid-cols-7 gap-x-0.5 gap-y-1 sm:grid-cols-10">
-                {Array.from({ length: 28 }, (_, i) => (
-                  <li key={i} className="flex flex-col items-center gap-1 py-1">
-                    <span className="skeleton size-9 rounded-xl" />
-                    <span className="skeleton h-2 w-8" />
-                  </li>
-                ))}
-              </ul>
-            ) : shown.length === 0 ? (
+            {apps === null ? null : shown.length === 0 ? (
               <p className="mt-auto py-8 text-center text-sm text-muted">No app called “{query.trim()}”.</p>
             ) : term ? (
               // Search results start at the bottom right, next to the thumb, and go up from there.
@@ -438,26 +450,53 @@ export function AppsView() {
                   />
                 ))}
               </ul>
+            ) : allOpen ? (
+              <>
+                {/* The arrow and the name together are the way back (one big target). */}
+                <h2 className="mb-2 flex min-h-12 items-center">
+                  <button
+                    type="button"
+                    aria-label="Back to apps"
+                    title="Back to apps"
+                    onClick={closeAll}
+                    className="-ml-2 flex min-h-12 max-w-full items-center gap-2 rounded-2xl py-1.5 pr-3 pl-1 text-lg font-semibold transition-colors hover:bg-surface-hover active:bg-surface-hover"
+                  >
+                    <ChevronLeft className="size-6 shrink-0 text-muted" />
+                    <span className="truncate">All apps A–Z</span>
+                  </button>
+                </h2>
+                <ul className="grid grid-cols-4 gap-y-2 sm:grid-cols-6 lg:grid-cols-8" aria-label="Apps">
+                  {shown.map((app) => (
+                    <AppTile key={app.id} app={app} onOpen={opened} blocked={blocked.has(app.package)} />
+                  ))}
+                </ul>
+              </>
             ) : (
-              <ul className="grid grid-cols-7 gap-x-0.5 gap-y-1 sm:grid-cols-10" aria-label="Apps">
-                {shown.map((app) => (
-                  <AppTile key={app.id} app={app} onOpen={opened} blocked={blocked.has(app.package)} small />
-                ))}
-              </ul>
+              // Nothing up here: typing finds an app quicker than looking – the list is a level deeper.
+              <div className="mt-auto flex flex-col items-center gap-2 pb-1 text-center">
+                <p className="text-sm text-faint">Type to find an app</p>
+                <button
+                  type="button"
+                  onClick={openAll}
+                  className="flex min-h-11 items-center gap-1 rounded-full px-4 text-sm font-medium text-muted transition-colors well hover:text-fg"
+                >
+                  All apps A–Z <ChevronRight className="size-4" />
+                </button>
+              </div>
             )}
           </div>
           {/* Search at the bottom, near the thumb – apps first, Enter searches the web. */}
           <div className="rounded-(--radius-bar) p-2 bar">
             {apps && (
-              <Fold open={!term}>
+              <Fold open={!term && !allOpen}>
                 <PinnedApps apps={apps} onOpen={opened} />
               </Fold>
             )}
             {hasRecent && apps && (
               <RecentTray
                 apps={apps}
-                // Out of the way while searching.
-                open={!term}
+                // Out of the way while searching and in the list A–Z.
+                open={!term && !allOpen}
                 onOpen={opened}
               />
             )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { backOutOfPage, leaveInPage } from "@/lib/history";
+import { backOutOfPage, inPageDepth, leaveInPage } from "@/lib/history";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -144,8 +144,12 @@ export function LauncherSync() {
         // Home button in the launcher: back to the home screen – or the apps, if that's what
         // Home is switched to.
         const target = getHomeView() === "apps" ? "/apps" : "/";
-        if (path.current === target) window.scrollTo({ top: 0, behavior: "smooth" });
-        else if (target === "/") {
+        if (path.current === target) {
+          // Already there: out of a level deeper (all apps A–Z, an open sheet) and to the top.
+          const depth = inPageDepth();
+          if (depth > 0) window.history.go(-depth);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else if (target === "/") {
           if (homeIsBelow()) backOutOfPage();
           else leaveInPage(() => router.replace("/"));
         } else if (path.current === "/") leaveInPage(() => router.push("/apps"));
