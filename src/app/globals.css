@@ -114,6 +114,11 @@
     display: none;
   }
 }
+/* While the keyboard is up, things marked so step aside (little room) – back once it's down,
+   even if the field keeps the focus (Android's back only closes the keyboard). */
+:root[data-keyboard] [data-keyboard-hide] {
+  display: none;
+}
 
 /* Time of day tints the ambient background. */
 :root[data-phase="dawn"] {

@@ -94,11 +94,16 @@ test("launcher: Home switches to the apps; open, search and come back with the h
   await page.goBack();
   await expect(page).toHaveURL(/\/apps$/);
   await expect(page.getByRole("button", { name: "All apps A–Z" })).toBeVisible();
-  // While typing (keyboard up) it steps aside, and comes back afterwards.
+  // While the keyboard is up it steps aside – and comes back once it's down, even with the
+  // field still focused (Android's back only closes the keyboard). The phone's keyboard
+  // shortens the viewport: here the page's flag for it is set by hand.
   await page.getByLabel("Search apps or the web").focus();
-  await expect(page.getByRole("button", { name: "All apps A–Z" })).toHaveCount(0);
-  await page.getByLabel("Search apps or the web").blur();
+  await page.evaluate(() => document.documentElement.setAttribute("data-keyboard", ""));
+  await expect(page.getByRole("button", { name: "All apps A–Z" })).toBeHidden();
+  await page.evaluate(() => document.documentElement.removeAttribute("data-keyboard"));
   await expect(page.getByRole("button", { name: "All apps A–Z" })).toBeVisible();
+  await expect(page.getByLabel("Search apps or the web")).toBeFocused();
+  await page.getByLabel("Search apps or the web").blur();
   // The search sits above the floating tab bar, never behind it.
   const field = (await page.getByLabel("Search apps or the web").boundingBox())!;
   expect(field.y + field.height).toBeLessThanOrEqual((await tabs.boundingBox())!.y);

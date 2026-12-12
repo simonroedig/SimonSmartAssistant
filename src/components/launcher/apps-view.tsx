@@ -373,8 +373,6 @@ export function AppsView() {
   // All apps A–Z: a level deeper, with its own history entry – back, the back gesture or a
   // swipe to the right return.
   const [allOpen, setAllOpen] = useState(false);
-  // While typing (the keyboard is up, little room): the way into A–Z steps aside.
-  const [typing, setTyping] = useState(false);
   useEffect(() => {
     const onPop = () => setAllOpen(!!window.history.state?.appsAll);
     window.addEventListener("popstate", onPop);
@@ -473,9 +471,10 @@ export function AppsView() {
                   ))}
                 </ul>
               </>
-            ) : typing ? null : (
+            ) : (
               // Nothing up here: typing finds an app quicker than looking – the list is a level deeper.
-              <div className="mt-auto flex flex-col items-center gap-2 pb-1 text-center">
+              // While the keyboard is up (little room) it steps aside: `data-keyboard-hide`.
+              <div data-keyboard-hide className="mt-auto flex flex-col items-center gap-2 pb-1 text-center">
                 <p className="text-sm text-faint">Type to find an app</p>
                 <button
                   type="button"
@@ -517,8 +516,6 @@ export function AppsView() {
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  onFocus={() => setTyping(true)}
-                  onBlur={() => setTyping(false)}
                   placeholder="Search apps or web"
                   aria-label="Search apps or the web"
                   enterKeyHint="search"
