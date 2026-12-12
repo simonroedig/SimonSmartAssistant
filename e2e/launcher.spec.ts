@@ -237,30 +237,46 @@ test("launcher: the main AI as a big tile and the work apps by the thumb – cho
     .getByRole("region", { name: "Apps page" })
     .or(page.locator("section").filter({ has: page.getByRole("heading", { name: "Apps page" }) }));
   await expect(section.getByRole("switch", { name: "Show the work apps" })).toBeEnabled();
-  if (!(await section.getByRole("switch", { name: "Show the main AI" }).isChecked()))
-    await section.getByRole("switch", { name: "Show the main AI" }).click();
-  if (!(await section.getByRole("switch", { name: "Show the work apps" }).isChecked()))
-    await section.getByRole("switch", { name: "Show the work apps" }).click();
-  const chips = section.getByRole("list", { name: "Work apps" }).getByRole("button");
-  while ((await chips.count()) > 0) {
-    const before = await chips.count();
-    await chips.first().click();
-    await expect(chips).toHaveCount(before - 1);
-  }
+  // Settled first (a tap right as the settings load can get lost).
+  const setSwitch = async (name: string, on: boolean) =>
+    expect(async () => {
+      await page.goto("/settings");
+      const toggle = section.getByRole("switch", { name });
+      await expect(toggle).toBeEnabled();
+      if ((await toggle.getAttribute("aria-checked")) !== String(on)) {
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-checked", String(on));
+        await page.waitForTimeout(500);
+        await page.reload();
+      }
+      await expect(section.getByRole("switch", { name })).toHaveAttribute("aria-checked", String(on), {
+        timeout: 3000,
+      });
+    }).toPass({ timeout: 30_000 });
+  await setSwitch("Show the main AI", true);
+  await setSwitch("Show the work apps", true);
+  const chips = section.getByRole("group", { name: "Work apps" }).getByRole("button");
+  // The phone's apps are there (the AI found among them) before counting the chips.
+  await expect(section.getByRole("list", { name: "Main AI" })).toContainText("Claude");
+  // Take out what an earlier run left (a tap as the list redraws may need another go).
+  await expect(async () => {
+    while ((await chips.count()) > 0) await chips.first().click({ timeout: 2000 });
+    await expect(chips).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   const add = async (name: string) => {
     await section.getByLabel("Add an app…").fill(name.slice(0, 4));
     await section.getByRole("list", { name: "Apps to add" }).getByRole("button", { name }).click();
     await expect(chips.filter({ hasText: name })).toHaveCount(1);
   };
-  for (const name of ["Gmail", "Calendar", "Keep Notes", "Tasks", "Slack"]) await add(name);
+  for (const name of ["Gmail", "Calendar", "Keep Notes", "Tasks"]) await add(name);
   await section.getByRole("radio", { name: "Two rows" }).click();
 
-  // On the Apps page: the AI's tile (found without choosing) and the five in one row.
+  // On the Apps page: the AI's tile (found without choosing) and the four in one row.
   await page.goto("/apps");
-  const ai = page.getByRole("button", { name: "Claude", exact: true }).first();
+  const ai = page.getByRole("button", { name: "Claude, main AI" });
   const work = page.getByRole("list", { name: "Work apps" });
   await expect(ai).toBeVisible();
-  await expect(work.getByRole("button")).toHaveText(["Gmail", "Calendar", "Keep Notes", "Tasks", "Slack"]);
+  await expect(work.getByRole("button")).toHaveText(["Gmail", "Calendar", "Keep Notes", "Tasks"]);
   const tops = async () =>
     work.getByRole("button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(await tops()).size).toBe(1);
@@ -275,6 +291,29 @@ test("launcher: the main AI as a big tile and the work apps by the thumb – cho
   await expect(work).toBeHidden();
   await page.getByLabel("Search apps or the web").fill("");
   await expect(work).toBeVisible();
+
+  // Next to the title: work off for the evening – the AI takes the whole width – and on again.
+  const toggle = page.getByRole("switch", { name: "Work apps" });
+  await toggle.click();
+  await expect(work).toBeHidden();
+  expect((await ai.boundingBox())!.width).toBeGreaterThan(300);
+  await toggle.click();
+  await expect(work).toBeVisible();
+
+  // A fifth: two rows instead of squeezing; held and dragged to the front in Settings.
+  await page.goto("/settings");
+  await add("Slack");
+  const from = (await chips.filter({ hasText: "Slack" }).boundingBox())!;
+  const to = (await chips.filter({ hasText: "Gmail" }).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 10, to.y + to.height / 2, { steps: 12 });
+  await page.mouse.move(to.x + 4, to.y + to.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(chips).toHaveText(["Slack", "Gmail", "Calendar", "Keep Notes", "Tasks"]);
+  await page.goto("/apps");
+  await expect(work.getByRole("button")).toHaveText(["Slack", "Gmail", "Calendar", "Keep Notes", "Tasks"]);
+  expect(new Set(await tops()).size).toBe(2);
 
   // Seven: two rows, all in view – or one row to scroll through.
   await page.goto("/settings");

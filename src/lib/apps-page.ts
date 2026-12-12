@@ -64,13 +64,16 @@ export function workPackages(prefs: AppsPagePrefs, installed: Set<string>): stri
   return (prefs.work ?? WORK_SUGGESTED).filter((p) => installed.has(p));
 }
 
+/** At most this many side by side next to the AI's tile – more would squeeze them. */
+export const WORK_COLUMNS = 4;
+
 /**
- * How the work apps lie: up to five in one row; more in two rows (as many columns as
- * needed, up to five – beyond that the two rows scroll sideways). "row": one row that scrolls.
+ * How the work apps lie: up to four in one row; more in two rows (all in view up to eight –
+ * beyond that the two rows scroll sideways). "row": one row that scrolls past four.
  */
 export function workGrid(count: number, layout: WorkLayout): { rows: 1 | 2; columns: number; scrolls: boolean } {
-  if (layout === "row") return { rows: 1, columns: Math.max(count, 4), scrolls: count > 5 };
-  if (count <= 5) return { rows: 1, columns: Math.max(count, 4), scrolls: false };
+  if (layout === "row" || count <= WORK_COLUMNS)
+    return { rows: 1, columns: Math.max(count, WORK_COLUMNS), scrolls: count > WORK_COLUMNS };
   const columns = Math.ceil(count / 2);
-  return { rows: 2, columns, scrolls: columns > 5 };
+  return { rows: 2, columns, scrolls: columns > WORK_COLUMNS };
 }

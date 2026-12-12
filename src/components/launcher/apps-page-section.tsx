@@ -4,6 +4,7 @@ import { LayoutGrid, Plus, Search, X } from "lucide-react";
 import { useState } from "react";
 import { Row, Section } from "@/components/settings/section";
 import { Segmented } from "@/components/ui/segmented";
+import { SortableList } from "@/components/ui/sortable";
 import { Switch } from "@/components/ui/switch";
 import { useAppsPage } from "@/data/apps-page";
 import { rankApps } from "@/lib/app-search";
@@ -77,11 +78,15 @@ export function AppsPageSection() {
                 placeholder="Add an app…"
                 onAdd={(app) => save({ work: [...work, app.package].slice(0, MAX_WORK) })}
                 onRemove={(pkg) => save({ work: work.filter((p) => p !== pkg) })}
+                onMove={(pkg, index) => {
+                  const rest = work.filter((p) => p !== pkg);
+                  save({ work: [...rest.slice(0, index), pkg, ...rest.slice(index)] });
+                }}
               />
-              <Row label="More than five" hint="Two rows, all in view – or one row to scroll through">
+              <Row label="More than four" hint="Two rows, all in view – or one row to scroll through">
                 <Segmented
                   size="sm"
-                  label="More than five work apps"
+                  label="More than four work apps"
                   value={prefs.workLayout}
                   onChange={(workLayout) => save({ workLayout })}
                   options={[
@@ -108,6 +113,7 @@ function AppPicker({
   placeholder,
   onAdd,
   onRemove,
+  onMove,
 }: {
   id: string;
   label: string;
@@ -118,6 +124,8 @@ function AppPicker({
   onAdd: (app: LauncherApp) => void;
   /** null: one app, replaced by choosing another. */
   onRemove: ((pkg: string) => void) | null;
+  /** Given: held and dragged into another order. */
+  onMove?: (pkg: string, index: number) => void;
 }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
@@ -128,41 +136,54 @@ function AppPicker({
         term,
       ).slice(0, 30)
     : [];
+  const chip = (pkg: string) => {
+    const app = byPackage.get(pkg);
+    const inner = (
+      <>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {app?.icon && <img src={app.icon} alt="" className="size-6" draggable={false} />}
+        <span className="max-w-40 truncate">{app?.label ?? pkg}</span>
+      </>
+    );
+    return onRemove ? (
+      <button
+        type="button"
+        onClick={() => onRemove(pkg)}
+        aria-label={`Remove ${app?.label ?? pkg}`}
+        className="flex h-9 touch-manipulation items-center gap-1.5 rounded-full pr-2.5 pl-1.5 text-sm font-medium select-none well [-webkit-touch-callout:none] hover:text-fg"
+      >
+        {inner}
+        <X className="size-3.5 text-faint" />
+      </button>
+    ) : (
+      <span className="flex h-9 items-center gap-1.5 rounded-full pr-3 pl-1.5 text-sm font-medium well">{inner}</span>
+    );
+  };
   return (
     <div className="mt-2">
-      {picked.length > 0 && (
-        <ul className="mb-2 flex flex-wrap gap-1.5" aria-label={label}>
-          {picked.map((pkg) => {
-            const app = byPackage.get(pkg);
-            const chip = (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {app?.icon && <img src={app.icon} alt="" className="size-6" draggable={false} />}
-                <span className="max-w-40 truncate">{app?.label ?? pkg}</span>
-              </>
-            );
-            return (
-              <li key={pkg}>
-                {onRemove ? (
-                  <button
-                    type="button"
-                    onClick={() => onRemove(pkg)}
-                    aria-label={`Remove ${app?.label ?? pkg}`}
-                    className="flex h-9 items-center gap-1.5 rounded-full pr-2.5 pl-1.5 text-sm font-medium well hover:text-fg"
-                  >
-                    {chip}
-                    <X className="size-3.5 text-faint" />
-                  </button>
-                ) : (
-                  <span className="flex h-9 items-center gap-1.5 rounded-full pr-3 pl-1.5 text-sm font-medium well">
-                    {chip}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {picked.length > 0 &&
+        (onMove ? (
+          <>
+            <div role="group" aria-label={label}>
+              <SortableList
+                items={picked.map((pkg) => ({ id: pkg }))}
+                onMove={onMove}
+                layout="grid"
+                withHandle={false}
+                className="mb-1 flex flex-wrap gap-1.5"
+              >
+                {({ id: pkg }) => chip(pkg)}
+              </SortableList>
+            </div>
+            <p className="mb-2 text-xs text-faint">Hold and drag to change the order – tap to take one out.</p>
+          </>
+        ) : (
+          <ul className="mb-2 flex flex-wrap gap-1.5" aria-label={label}>
+            {picked.map((pkg) => (
+              <li key={pkg}>{chip(pkg)}</li>
+            ))}
+          </ul>
+        ))}
       <label className="relative flex items-center">
         <Search className="pointer-events-none absolute left-3.5 size-[18px] text-faint" />
         <input

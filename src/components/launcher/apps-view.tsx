@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Globe, LayoutGrid, Search, X } from "lucide-react";
+import { Ban, BriefcaseBusiness, Globe, LayoutGrid, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppLink } from "@/components/shell/app-link";
@@ -14,6 +14,7 @@ import { useLongPress } from "@/hooks/use-long-press";
 import { type LauncherApp, launcher, refreshRecent, useIsLauncher, useLauncherState } from "@/lib/launcher";
 import { aiPackage, workGrid, workPackages } from "@/lib/apps-page";
 import { FIELD_FOCUS } from "@/lib/tones";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { FIELD_BUTTON } from "@/components/ui/input";
 
@@ -228,7 +229,7 @@ function useIconTint(src: string | undefined): string | null {
 
 /**
  * By the thumb, above the recent apps (Settings → Apps page): the main AI as a big tile –
- * tinted in its icon's colour – and the apps for work beside it, all in view: up to five in
+ * tinted in its icon's colour – and the apps for work beside it, all in view: up to four in
  * a row, more in two rows (or one row to scroll through).
  */
 function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void }) {
@@ -252,7 +253,7 @@ function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void 
     <button
       type="button"
       {...longPress.props}
-      aria-label={ai.label}
+      aria-label={`${ai.label}, main AI`}
       onMouseDown={(e) => e.preventDefault()}
       onContextMenu={(e) => e.preventDefault()}
       onClick={() => {
@@ -300,7 +301,7 @@ function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void 
           )}
           style={
             grid.scrolls
-              ? { gridTemplateRows: `repeat(${grid.rows}, auto)`, gridAutoColumns: "20%" }
+              ? { gridTemplateRows: `repeat(${grid.rows}, auto)`, gridAutoColumns: "25%" }
               : { gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))` }
           }
         >
@@ -310,6 +311,27 @@ function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void 
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * Next to the title: the work apps on or off in one tap – evenings and weekends without
+ * work (the same as in Settings; the AI then takes the whole width).
+ */
+function WorkToggle({ apps }: { apps: LauncherApp[] }) {
+  const { prefs, isLoading, save } = useAppsPage();
+  const installed = useMemo(() => new Set(apps.filter((a) => !a.shortcut).map((a) => a.package)), [apps]);
+  if (workPackages(prefs, installed).length === 0) return null;
+  return (
+    <label className="flex items-center gap-2 text-sm text-muted">
+      <BriefcaseBusiness className="size-4" />
+      <Switch
+        checked={prefs.showWork}
+        disabled={isLoading}
+        onCheckedChange={(showWork) => save({ showWork })}
+        label="Work apps"
+      />
+    </label>
   );
 }
 
@@ -381,7 +403,11 @@ export function AppsView() {
 
   return (
     <FillPage>
-      <PageHeader title="Apps" subtitle={apps ? `${apps.length} apps` : undefined} />
+      <PageHeader
+        title="Apps"
+        subtitle={apps ? `${apps.length} apps` : undefined}
+        actions={apps && <WorkToggle apps={apps} />}
+      />
       <PageBody className={FILL_BODY}>
         <div className="flex min-h-0 flex-1 flex-col">
           <div

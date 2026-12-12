@@ -19,11 +19,12 @@ describe("apps page", () => {
     expect(workPackages({ ...DEFAULT_APPS_PAGE, work: ["x.y", "gone"] }, installed)).toEqual(["x.y"]);
   });
 
-  it("lays out up to five in a row, more in two rows, very many scroll", () => {
-    expect(workGrid(5, "rows")).toEqual({ rows: 1, columns: 5, scrolls: false });
+  it("lays out up to four in a row, more in two rows, very many scroll", () => {
+    expect(workGrid(4, "rows")).toEqual({ rows: 1, columns: 4, scrolls: false });
     expect(workGrid(3, "rows")).toEqual({ rows: 1, columns: 4, scrolls: false });
+    expect(workGrid(5, "rows")).toEqual({ rows: 2, columns: 3, scrolls: false });
     expect(workGrid(8, "rows")).toEqual({ rows: 2, columns: 4, scrolls: false });
-    expect(workGrid(12, "rows")).toEqual({ rows: 2, columns: 6, scrolls: true });
-    expect(workGrid(8, "row")).toEqual({ rows: 1, columns: 8, scrolls: true });
+    expect(workGrid(10, "rows")).toEqual({ rows: 2, columns: 5, scrolls: true });
+    expect(workGrid(6, "row")).toEqual({ rows: 1, columns: 6, scrolls: true });
   });
 });
