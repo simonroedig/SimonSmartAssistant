@@ -37,7 +37,7 @@ export const DEFAULT_DEVICE_PREFS: DevicePrefs = {
   scale: 1,
   screensaver: "night",
   screensaverDelay: 2,
-  recentApps: false,
+  recentApps: true,
   remote: false,
   batteryWarning: 15,
 };

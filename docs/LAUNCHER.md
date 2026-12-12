@@ -72,8 +72,9 @@ Alles liegt in der Cloud; nach dem Anmelden ist jeder Eintrag wieder da. Was am 
       access“ / „Restricted setting“ → **Close**. (Erst danach gibt es die Freischaltung.)
    2. **Settings → Apps → Smart Assistant** neu öffnen → oben rechts **⋮ → Allow restricted settings**.
    3. Zurück zu **Smart Assistant app filter** → einschalten → **Allow**.
-5. **Recently used apps:** in der App **Settings → Recently used apps** an und den Zugriff auf Nutzungsdaten
-   (**Usage access**) erlauben.
+5. **Recently used apps:** ist von Anfang an an – auf Apps einmal **Allow** tippen und den Zugriff auf
+   Nutzungsdaten (**Usage access**) erlauben. Haupt-KI und Work-Apps (**Settings → Apps page**) stehen im Konto
+   und sind auf einem neuen Handy schon da.
 6. **YouTube ohne Werbung (Firefox):**
    1. **Firefox** installieren, Erweiterungen **uBlock Origin** und eine gegen Shorts (z. B. Hide-Shorts).
    2. youtube.com öffnen → **⋮ → Add to Home screen**, Name z. B. „YouTube 🦊“. Steht dann unter Apps.

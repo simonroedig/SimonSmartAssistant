@@ -21,6 +21,7 @@ import { formatLocationLong } from "@/lib/weather/open-meteo";
 import { Passkeys } from "./passkeys";
 import { BlockedAppsSection, LauncherSection } from "@/components/launcher/launcher-widgets";
 import { AppLimitsSection } from "@/components/launcher/app-limits-section";
+import { AppsPageSection } from "@/components/launcher/apps-page-section";
 import { SectionsSection } from "@/components/launcher/sections-section";
 import { VaultSection } from "@/components/notes/vault-settings";
 import { BackupSection } from "./backup-section";
@@ -171,6 +172,7 @@ export function SettingsView() {
           <VaultSection />
           <NavigationSection />
           <LauncherSection />
+          <AppsPageSection />
           <BlockedAppsSection />
           <AppLimitsSection />
           <SectionsSection />

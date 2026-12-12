@@ -176,13 +176,7 @@ test("launcher: the apps used last, in a strip above the search", async ({ page 
   await fakeLauncher(page);
   await page.goto("/apps");
   await expect(page.getByRole("button", { name: "Search the web" })).toBeVisible();
-  // Off until switched on in Settings.
-  await expect(page.getByRole("region", { name: "Recent apps" })).toBeHidden();
-  await page.goto("/settings");
-  await page.getByRole("switch", { name: "Recently used apps" }).click();
-  await expect(page.getByRole("switch", { name: "Recently used apps" })).toBeChecked();
-  await page.goto("/apps");
-  // Switched on, it's simply there – no extra button next to the search.
+  // On from the start, simply there – no extra button next to the search.
   const strip = page.getByRole("region", { name: "Recent apps" });
   await expect(strip).toBeVisible();
   await expect(page.getByRole("button", { name: "Recent apps" })).toHaveCount(0);
@@ -222,6 +216,94 @@ test("launcher: the apps used last, in a strip above the search", async ({ page 
   await page.goto("/apps");
   await expect(page.getByRole("search")).toBeVisible();
   await expect(strip).toBeHidden();
+});
+
+test("launcher: the main AI as a big tile and the work apps by the thumb – chosen in Settings", async ({ page }) => {
+  const extra = [
+    ["Claude", "com.anthropic.claude"],
+    ["Gmail", "com.google.android.gm"],
+    ["Calendar", "com.google.android.calendar"],
+    ["Keep Notes", "com.google.android.keep"],
+    ["Tasks", "com.google.android.apps.tasks"],
+    ["Slack", "com.Slack"],
+    ["Drive", "com.google.android.apps.docs"],
+    ["Meet", "com.google.android.apps.tachyon"],
+  ].map(([label, pkg], i) => ({ id: `x${i}|0`, label, package: pkg }));
+  await fakeLauncher(page, extra);
+
+  // Settings: start from the five, in this order (whatever an earlier run left).
+  await page.goto("/settings");
+  const section = page
+    .getByRole("region", { name: "Apps page" })
+    .or(page.locator("section").filter({ has: page.getByRole("heading", { name: "Apps page" }) }));
+  await expect(section.getByRole("switch", { name: "Show the work apps" })).toBeEnabled();
+  if (!(await section.getByRole("switch", { name: "Show the main AI" }).isChecked()))
+    await section.getByRole("switch", { name: "Show the main AI" }).click();
+  if (!(await section.getByRole("switch", { name: "Show the work apps" }).isChecked()))
+    await section.getByRole("switch", { name: "Show the work apps" }).click();
+  const chips = section.getByRole("list", { name: "Work apps" }).getByRole("button");
+  while ((await chips.count()) > 0) {
+    const before = await chips.count();
+    await chips.first().click();
+    await expect(chips).toHaveCount(before - 1);
+  }
+  const add = async (name: string) => {
+    await section.getByLabel("Add an app…").fill(name.slice(0, 4));
+    await section.getByRole("list", { name: "Apps to add" }).getByRole("button", { name }).click();
+    await expect(chips.filter({ hasText: name })).toHaveCount(1);
+  };
+  for (const name of ["Gmail", "Calendar", "Keep Notes", "Tasks", "Slack"]) await add(name);
+  await section.getByRole("radio", { name: "Two rows" }).click();
+
+  // On the Apps page: the AI's tile (found without choosing) and the five in one row.
+  await page.goto("/apps");
+  const ai = page.getByRole("button", { name: "Claude", exact: true }).first();
+  const work = page.getByRole("list", { name: "Work apps" });
+  await expect(ai).toBeVisible();
+  await expect(work.getByRole("button")).toHaveText(["Gmail", "Calendar", "Keep Notes", "Tasks", "Slack"]);
+  const tops = async () =>
+    work.getByRole("button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(await tops()).size).toBe(1);
+  // By the thumb: above the search.
+  expect((await work.boundingBox())!.y).toBeLessThan((await page.getByRole("search").boundingBox())!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await ai.click();
+  await expect.poll(async () => (await sent(page)).find((m) => m.type === "launch")?.app).toBe("x0|0");
+
+  // Out of the way while searching; the results show big by the thumb.
+  await page.getByLabel("Search apps or the web").fill("gma");
+  await expect(work).toBeHidden();
+  await page.getByLabel("Search apps or the web").fill("");
+  await expect(work).toBeVisible();
+
+  // Seven: two rows, all in view – or one row to scroll through.
+  await page.goto("/settings");
+  await add("Drive");
+  await add("Meet");
+  await page.goto("/apps");
+  await expect(work.getByRole("button")).toHaveCount(7);
+  expect(new Set(await tops()).size).toBe(2);
+  await page.goto("/settings");
+  await section.getByRole("radio", { name: "Scroll" }).click();
+  await page.goto("/apps");
+  await expect(work.getByRole("button")).toHaveCount(7);
+  expect(new Set(await tops()).size).toBe(1);
+  expect(await work.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+
+  // Switched off: gone.
+  await page.goto("/settings");
+  await section.getByRole("radio", { name: "Two rows" }).click();
+  await section.getByRole("switch", { name: "Show the main AI" }).click();
+  await section.getByRole("switch", { name: "Show the work apps" }).click();
+  await page.goto("/apps");
+  await expect(page.getByRole("search")).toBeVisible();
+  await expect(work).toBeHidden();
+  await expect(page.getByRole("button", { name: "Claude", exact: true })).toHaveCount(1); // just in A–Z
+  // Back on for the next run.
+  await page.goto("/settings");
+  await section.getByRole("switch", { name: "Show the main AI" }).click();
+  await section.getByRole("switch", { name: "Show the work apps" }).click();
+  await expect(section.getByRole("switch", { name: "Show the work apps" })).toBeChecked();
 });
 
 test("launcher: block an app for good – confirm, no unblock, greyed out and not opened", async ({ page }) => {

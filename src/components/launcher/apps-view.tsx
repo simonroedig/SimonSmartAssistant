@@ -7,10 +7,12 @@ import { AppLink } from "@/components/shell/app-link";
 import { FILL_BODY, FillPage, PageBody, PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useAppsPage } from "@/data/apps-page";
 import { useBlockedApps } from "@/data/blocked-apps";
 import { useDevicePrefs } from "@/hooks/use-device-prefs";
 import { useLongPress } from "@/hooks/use-long-press";
 import { type LauncherApp, launcher, refreshRecent, useIsLauncher, useLauncherState } from "@/lib/launcher";
+import { aiPackage, workGrid, workPackages } from "@/lib/apps-page";
 import { FIELD_FOCUS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 import { FIELD_BUTTON } from "@/components/ui/input";
@@ -20,6 +22,7 @@ function AppTile({
   onOpen,
   blocked,
   compact,
+  small,
   className,
 }: {
   app: LauncherApp;
@@ -28,6 +31,8 @@ function AppTile({
   blocked?: boolean;
   /** Smaller, one line of name (the strip of apps used last). */
   compact?: boolean;
+  /** Smallest: the list of all apps (looked through rarely – searching is quicker). */
+  small?: boolean;
   className?: string;
 }) {
   // Press and hold: the system's app info (to uninstall, permissions, …).
@@ -54,6 +59,7 @@ function AppTile({
         className={cn(
           "flex w-full flex-col items-center gap-1.5 rounded-2xl px-1 py-2 transition-transform select-none [-webkit-touch-callout:none] active:scale-95",
           compact && "gap-1 py-1.5",
+          small && "gap-1 px-0 py-1",
         )}
       >
         <span className="relative">
@@ -62,7 +68,7 @@ function AppTile({
             <img
               src={app.icon}
               alt=""
-              className={cn(compact ? "size-11" : "size-14", blocked && "opacity-40 grayscale")}
+              className={cn(small ? "size-9" : compact ? "size-11" : "size-14", blocked && "opacity-40 grayscale")}
               draggable={false}
             />
           ) : (
@@ -70,7 +76,7 @@ function AppTile({
             <span
               className={cn(
                 "grid place-items-center rounded-full bg-surface-sunken text-lg font-semibold text-muted",
-                compact ? "size-11" : "size-14",
+                small ? "size-9 text-sm" : compact ? "size-11" : "size-14",
               )}
             >
               {app.label.slice(0, 1).toUpperCase()}
@@ -85,7 +91,7 @@ function AppTile({
         <span
           className={cn(
             "w-full text-center text-[0.72rem] leading-tight font-medium",
-            compact ? "truncate text-[0.68rem]" : "line-clamp-2",
+            small ? "truncate text-[0.6rem]" : compact ? "truncate text-[0.68rem]" : "line-clamp-2",
             blocked && "text-faint",
           )}
         >
@@ -130,7 +136,49 @@ function RecentTray({ apps, open, onOpen }: { apps: LauncherApp[]; open: boolean
   }, [apps, recent]);
 
   return (
-    // Folds open upwards out of the search bar; closed it takes no room and no taps.
+    <Fold open={open}>
+      {/* Swiping sideways scrolls the tray instead of switching the section. */}
+      <section aria-label="Recent apps" data-swipe className="mb-2 rounded-2xl well">
+        {recent === null ? (
+          <div className="flex h-[4.75rem] flex-row-reverse gap-1 overflow-hidden p-1.5">
+            {Array.from({ length: 5 }, (_, i) => (
+              <span key={i} className="flex w-[4.25rem] shrink-0 flex-col items-center gap-1 py-1.5">
+                <span className="skeleton size-11 rounded-2xl" />
+                <span className="skeleton h-2 w-10" />
+              </span>
+            ))}
+          </div>
+        ) : !recent.allowed ? (
+          <div className="flex items-center gap-3 py-2.5 pr-2.5 pl-3.5">
+            <p className="min-w-0 flex-1 text-sm leading-snug text-muted">
+              To see the apps you used last, allow usage access for Smart Assistant.
+            </p>
+            <Button size="sm" onClick={() => void launcher.allowUsageAccess()}>
+              Allow
+            </Button>
+          </div>
+        ) : shown.length === 0 ? (
+          <p className="px-3 py-5 text-center text-sm text-muted">The apps you open show up here.</p>
+        ) : (
+          <ul
+            ref={list}
+            aria-label="Recent apps"
+            // Fades out on the left: older apps are further that way.
+            className="flex [scrollbar-width:none] flex-row-reverse gap-1 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,black_1.5rem)] p-1.5"
+          >
+            {shown.map((app) => (
+              <AppTile key={app.id} app={app} onOpen={onOpen} compact className="w-[4.25rem] shrink-0" />
+            ))}
+          </ul>
+        )}
+      </section>
+    </Fold>
+  );
+}
+
+/** Folds open upwards out of the search bar; closed it takes no room and no taps. */
+function Fold({ open, children }: { open: boolean; children: React.ReactNode }) {
+  return (
     <div
       inert={!open}
       className={cn(
@@ -138,43 +186,129 @@ function RecentTray({ apps, open, onOpen }: { apps: LauncherApp[]; open: boolean
         open ? "grid-rows-[1fr]" : "invisible grid-rows-[0fr] opacity-0",
       )}
     >
-      <div className="min-h-0 overflow-hidden">
-        {/* Swiping sideways scrolls the tray instead of switching the section. */}
-        <section aria-label="Recent apps" data-swipe className="mb-2 rounded-2xl well">
-          {recent === null ? (
-            <div className="flex h-[4.75rem] flex-row-reverse gap-1 overflow-hidden p-1.5">
-              {Array.from({ length: 5 }, (_, i) => (
-                <span key={i} className="flex w-[4.25rem] shrink-0 flex-col items-center gap-1 py-1.5">
-                  <span className="skeleton size-11 rounded-2xl" />
-                  <span className="skeleton h-2 w-10" />
-                </span>
-              ))}
-            </div>
-          ) : !recent.allowed ? (
-            <div className="flex items-center gap-3 py-2.5 pr-2.5 pl-3.5">
-              <p className="min-w-0 flex-1 text-sm leading-snug text-muted">
-                To see the apps you used last, allow usage access for Smart Assistant.
-              </p>
-              <Button size="sm" onClick={() => void launcher.allowUsageAccess()}>
-                Allow
-              </Button>
-            </div>
-          ) : shown.length === 0 ? (
-            <p className="px-3 py-5 text-center text-sm text-muted">The apps you open show up here.</p>
-          ) : (
-            <ul
-              ref={list}
-              aria-label="Recent apps"
-              // Fades out on the left: older apps are further that way.
-              className="flex [scrollbar-width:none] flex-row-reverse gap-1 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,black_1.5rem)] p-1.5"
-            >
-              {shown.map((app) => (
-                <AppTile key={app.id} app={app} onOpen={onOpen} compact className="w-[4.25rem] shrink-0" />
-              ))}
-            </ul>
+      <div className="min-h-0 overflow-hidden">{children}</div>
+    </div>
+  );
+}
+
+/** The icon's own colour (its average), to tint the AI's tile with – null until known. */
+function useIconTint(src: string | undefined): string | null {
+  const [tint, setTint] = useState<{ src: string; color: string } | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 16;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, 16, 16);
+      const data = ctx.getImageData(0, 0, 16, 16).data;
+      let r = 0,
+        g = 0,
+        b = 0,
+        n = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        // Only what's visible, and not near-white or near-black (the glyph, the edge).
+        const [pr, pg, pb, pa] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+        const max = Math.max(pr, pg, pb);
+        const min = Math.min(pr, pg, pb);
+        if (pa < 200 || max - min < 24) continue;
+        r += pr;
+        g += pg;
+        b += pb;
+        n++;
+      }
+      if (n > 0) setTint({ src, color: `rgb(${Math.round(r / n)} ${Math.round(g / n)} ${Math.round(b / n)})` });
+    };
+    img.src = src;
+  }, [src]);
+  return tint && tint.src === src ? tint.color : null;
+}
+
+/**
+ * By the thumb, above the recent apps (Settings → Apps page): the main AI as a big tile –
+ * tinted in its icon's colour – and the apps for work beside it, all in view: up to five in
+ * a row, more in two rows (or one row to scroll through).
+ */
+function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void }) {
+  const { prefs } = useAppsPage();
+  const byPackage = useMemo(() => {
+    const map = new Map<string, LauncherApp>();
+    for (const app of apps) if (!app.shortcut && !map.has(app.package)) map.set(app.package, app);
+    return map;
+  }, [apps]);
+  const installed = useMemo(() => new Set(byPackage.keys()), [byPackage]);
+  const aiId = prefs.showAi ? aiPackage(prefs, installed) : null;
+  const ai = aiId ? byPackage.get(aiId) : undefined;
+  const work = prefs.showWork ? workPackages(prefs, installed).flatMap((p) => byPackage.get(p) ?? []) : [];
+  const tint = useIconTint(ai?.icon);
+  const longPress = useLongPress(() => ai && void launcher.showInfo(ai), 550);
+  if (!ai && work.length === 0) return null;
+
+  const grid = workGrid(work.length, prefs.workLayout);
+  const tall = grid.rows === 2;
+  const aiTile = ai && (
+    <button
+      type="button"
+      {...longPress.props}
+      aria-label={ai.label}
+      onMouseDown={(e) => e.preventDefault()}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => {
+        if (longPress.wasLongPress()) return;
+        onOpen();
+        void launcher.open(ai);
+      }}
+      style={
+        tint
+          ? {
+              background: `color-mix(in oklab, ${tint} 30%, var(--surface-sunken))`,
+              borderColor: `color-mix(in oklab, ${tint} 45%, transparent)`,
+            }
+          : undefined
+      }
+      className={cn(
+        "flex shrink-0 items-center rounded-2xl border border-line bg-surface-sunken transition-transform select-none [-webkit-touch-callout:none] active:scale-95",
+        work.length === 0
+          ? "h-16 w-full gap-3 px-3 text-left"
+          : cn("w-[5.5rem] flex-col justify-center", tall ? "gap-1.5 px-2 py-2" : "gap-1 px-1 py-1.5"),
+      )}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={ai.icon} alt="" draggable={false} className={cn("shrink-0", tall ? "size-14" : "size-11")} />
+      <span className={cn("min-w-0", work.length > 0 && "w-full text-center")}>
+        <span className={cn("block truncate font-semibold", tall || work.length === 0 ? "text-sm" : "text-[0.72rem]")}>
+          {ai.label}
+        </span>
+        {(tall || work.length === 0) && <span className="block truncate text-[0.7rem] text-muted">Ask anything</span>}
+      </span>
+    </button>
+  );
+
+  return (
+    <div className="mb-2 flex gap-2">
+      {aiTile}
+      {work.length > 0 && (
+        <ul
+          aria-label="Work apps"
+          data-swipe
+          className={cn(
+            "grid min-w-0 flex-1 content-center gap-y-1 rounded-2xl p-1 well",
+            grid.scrolls &&
+              "[scrollbar-width:none] grid-flow-col overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_left,transparent,black_1.5rem)]",
           )}
-        </section>
-      </div>
+          style={
+            grid.scrolls
+              ? { gridTemplateRows: `repeat(${grid.rows}, auto)`, gridAutoColumns: "20%" }
+              : { gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))` }
+          }
+        >
+          {work.map((app) => (
+            <AppTile key={app.id} app={app} onOpen={onOpen} compact />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -255,11 +389,11 @@ export function AppsView() {
             className="-mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-3"
           >
             {apps === null ? (
-              <ul className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6">
-                {Array.from({ length: 16 }, (_, i) => (
-                  <li key={i} className="flex flex-col items-center gap-1.5 py-2">
-                    <span className="skeleton size-14 rounded-2xl" />
-                    <span className="skeleton h-2.5 w-12" />
+              <ul className="grid grid-cols-7 gap-x-0.5 gap-y-1 sm:grid-cols-10">
+                {Array.from({ length: 28 }, (_, i) => (
+                  <li key={i} className="flex flex-col items-center gap-1 py-1">
+                    <span className="skeleton size-9 rounded-xl" />
+                    <span className="skeleton h-2 w-8" />
                   </li>
                 ))}
               </ul>
@@ -279,15 +413,20 @@ export function AppsView() {
                 ))}
               </ul>
             ) : (
-              <ul className="grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6" aria-label="Apps">
+              <ul className="grid grid-cols-7 gap-x-0.5 gap-y-1 sm:grid-cols-10" aria-label="Apps">
                 {shown.map((app) => (
-                  <AppTile key={app.id} app={app} onOpen={opened} blocked={blocked.has(app.package)} />
+                  <AppTile key={app.id} app={app} onOpen={opened} blocked={blocked.has(app.package)} small />
                 ))}
               </ul>
             )}
           </div>
           {/* Search at the bottom, near the thumb – apps first, Enter searches the web. */}
           <div className="rounded-(--radius-bar) p-2 bar">
+            {apps && (
+              <Fold open={!term}>
+                <PinnedApps apps={apps} onOpen={opened} />
+              </Fold>
+            )}
             {hasRecent && apps && (
               <RecentTray
                 apps={apps}

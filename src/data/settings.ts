@@ -7,6 +7,7 @@ import { DEFAULT_HOLIDAY_REGION, type HolidayRegion, isHolidayRegion } from "@/l
 import { DEFAULT_NAVIGATION, type NavigationPreferences, parseNavigation } from "@/lib/navigation";
 import { DEFAULT_SLEEP_SCHEDULE, normalizeSleepSchedule, type SleepSchedule } from "@/lib/sleep";
 import { createClient } from "@/lib/supabase/client";
+import { type AppsPagePrefs, DEFAULT_APPS_PAGE, parseAppsPage } from "@/lib/apps-page";
 import { DEFAULT_SUPPLEMENTS, parseSupplements, type SupplementPrefs } from "@/lib/supplements";
 import type { WeatherLocation } from "@/lib/weather/open-meteo";
 import { queryKeys, useOptimisticMutation, type UserSettingsRow, useAppQuery } from "./core";
@@ -42,6 +43,8 @@ export type Settings = {
   backup: BackupPreferences;
   /** The supplement plan and what was taken (Mind → Supplements, a reminder on Home). */
   supplements: SupplementPrefs;
+  /** The launcher's Apps page: the main AI and the work apps by the thumb. */
+  appsPage: AppsPagePrefs;
 };
 
 /** When the last backup was downloaded (any device). */
@@ -127,6 +130,7 @@ export function parseSettings(row: UserSettingsRow | null): Settings {
       hints: DEFAULT_ICON_HINTS,
       backup: { lastAt: null },
       supplements: DEFAULT_SUPPLEMENTS,
+      appsPage: DEFAULT_APPS_PAGE,
     };
   }
   return {
@@ -138,6 +142,7 @@ export function parseSettings(row: UserSettingsRow | null): Settings {
     hints: parseIconHints(preferencesOf(row.preferences).hints),
     backup: parseBackup(preferencesOf(row.preferences).backup),
     supplements: parseSupplements(preferencesOf(row.preferences).supplements),
+    appsPage: parseAppsPage(preferencesOf(row.preferences).appsPage),
   };
 }
 
@@ -183,6 +188,7 @@ type SettingsPatch = {
   hints?: IconHintPreferences;
   backup?: BackupPreferences;
   supplements?: SupplementPrefs;
+  appsPage?: AppsPagePrefs;
 };
 
 /** The JSON preferences with the patched parts replaced. */
@@ -199,6 +205,7 @@ function patchPreferences(current: Json, patch: SettingsPatch): NonNullable<Json
     ...(patch.hints ? { hints: patch.hints } : {}),
     ...(patch.backup ? { backup: patch.backup } : {}),
     ...(patch.supplements ? { supplements: patch.supplements } : {}),
+    ...(patch.appsPage ? { appsPage: patch.appsPage } : {}),
   } as unknown as NonNullable<Json>;
 }
 
@@ -211,7 +218,7 @@ export function useUpdateSettings() {
       const update: Partial<UserSettingsRow> = {};
       if (patch.location !== undefined) update.location = patch.location as unknown as Json;
       if (patch.sleepSchedule) update.sleep_schedule = patch.sleepSchedule as unknown as NonNullable<Json>;
-      if (patch.planner || patch.calendar || patch.navigation || patch.hints || patch.backup || patch.supplements)
+      if (patch.planner || patch.calendar || patch.navigation || patch.hints || patch.backup || patch.supplements || patch.appsPage)
         update.preferences = patchPreferences(current.preferences, patch);
       const { error } = await createClient().from("user_settings").update(update).eq("user_id", current.user_id);
       if (error) throw error;
@@ -222,7 +229,7 @@ export function useUpdateSettings() {
         ...row,
         ...(patch.location !== undefined ? { location: patch.location as unknown as Json } : {}),
         ...(patch.sleepSchedule ? { sleep_schedule: patch.sleepSchedule as unknown as NonNullable<Json> } : {}),
-        ...(patch.planner || patch.calendar || patch.navigation || patch.hints || patch.backup || patch.supplements
+        ...(patch.planner || patch.calendar || patch.navigation || patch.hints || patch.backup || patch.supplements || patch.appsPage
           ? { preferences: patchPreferences(row.preferences, patch) }
           : {}),
       };
