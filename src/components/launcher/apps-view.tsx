@@ -191,8 +191,8 @@ function Fold({ open, children }: { open: boolean; children: React.ReactNode }) 
 }
 
 /** The icon's own colour (its average), to tint the AI's tile with – null until known. */
-function useIconTint(src: string | undefined): string | null {
-  const [tint, setTint] = useState<{ src: string; color: string } | null>(null);
+function useIconTint(src: string | undefined): { color: string; light: boolean } | null {
+  const [tint, setTint] = useState<{ src: string; color: string; light: boolean } | null>(null);
   useEffect(() => {
     if (!src) return;
     const img = new Image();
@@ -218,16 +218,20 @@ function useIconTint(src: string | undefined): string | null {
         b += pb;
         n++;
       }
-      if (n > 0) setTint({ src, color: `rgb(${Math.round(r / n)} ${Math.round(g / n)} ${Math.round(b / n)})` });
+      if (n === 0) return;
+      [r, g, b] = [r / n, g / n, b / n].map(Math.round);
+      // Light text on darker colours (Claude's orange), dark text on light ones.
+      const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.65;
+      setTint({ src, color: `rgb(${r} ${g} ${b})`, light });
     };
     img.src = src;
   }, [src]);
-  return tint && tint.src === src ? tint.color : null;
+  return tint && tint.src === src ? { color: tint.color, light: tint.light } : null;
 }
 
 /**
  * By the thumb, above the recent apps (Settings → Apps page): the main AI as a big tile –
- * tinted in its icon's colour – and the apps for work beside it, all in view: up to four in
+ * all in its icon's colour, like a widget (not a highlight: no frame) – and the apps for work beside it, all in view: up to four in
  * a row, more in two rows (or one row to scroll through).
  */
 function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void }) {
@@ -259,16 +263,10 @@ function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void 
         onOpen();
         void launcher.open(ai);
       }}
-      style={
-        tint
-          ? {
-              background: `color-mix(in oklab, ${tint} 30%, var(--surface-sunken))`,
-              borderColor: `color-mix(in oklab, ${tint} 45%, transparent)`,
-            }
-          : undefined
-      }
+      style={tint ? { background: tint.color, color: tint.light ? "#fff" : "#111" } : undefined}
       className={cn(
-        "flex shrink-0 items-center rounded-2xl border border-line bg-surface-sunken transition-transform select-none [-webkit-touch-callout:none] active:scale-95",
+        "flex shrink-0 items-center rounded-2xl transition-transform select-none [-webkit-touch-callout:none] active:scale-95",
+        !tint && "well",
         work.length === 0
           ? "h-16 w-full gap-3 px-3 text-left"
           : cn("w-[5.5rem] flex-col justify-center", tall ? "gap-1.5 px-2 py-2" : "gap-1 px-1 py-1.5"),
@@ -280,7 +278,9 @@ function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void 
         <span className={cn("block truncate font-semibold", tall || work.length === 0 ? "text-sm" : "text-[0.72rem]")}>
           {ai.label}
         </span>
-        {(tall || work.length === 0) && <span className="block truncate text-[0.7rem] text-muted">Ask anything</span>}
+        {(tall || work.length === 0) && (
+          <span className={cn("block truncate text-[0.7rem]", tint ? "opacity-80" : "text-muted")}>Ask anything</span>
+        )}
       </span>
     </button>
   );
