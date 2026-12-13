@@ -11,6 +11,8 @@
 #   3. disables screen blanking
 #   4. starts the dashboard fullscreen after login (labwc autostart) and
 #      restarts the browser automatically if it ever crashes
+#   5. closed on purpose (Alt+F4) it stays closed – a "Smart Assistant" icon on
+#      the desktop and in the menu starts it again
 # Run it again at any time to change the URL.
 set -euo pipefail
 
@@ -40,8 +42,13 @@ mkdir -p "${HOME}/.local/bin" "${HOME}/.config/smart-assistant" "${HOME}/.config
 cat > "${HOME}/.local/bin/smart-assistant-kiosk" <<'LAUNCHER'
 #!/usr/bin/env bash
 # Smart Assistant wall display launcher (started by ~/.config/labwc/autostart).
-# Keeps Chromium running fullscreen and restarts it if it ever crashes.
+# Keeps Chromium running fullscreen and restarts it if it ever crashes. Closed on
+# purpose (Alt+F4) it stays closed – the "Smart Assistant" icon starts it again.
 set -u
+
+# Only once at a time (the icon tapped while it already runs does nothing).
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/smart-assistant-kiosk.lock"
+flock -n 9 || exit 0
 
 CONFIG="${HOME}/.config/smart-assistant/kiosk.env"
 # shellcheck source=/dev/null
@@ -84,9 +91,12 @@ while true; do
     --overscroll-history-navigation=0 \
     --disable-pinch \
     --check-for-update-interval=31536000 \
-    "$URL"
+    "$URL" 9>&-
+  STATUS=$?
 
-  # Chromium exited or crashed – wait a moment and start it again.
+  # Closed on purpose (Alt+F4 exits cleanly): back to the desktop, no restart.
+  [ "$STATUS" -eq 0 ] && break
+  # Crashed – wait a moment and start it again.
   sleep 5
 done
 LAUNCHER
@@ -96,6 +106,35 @@ cat > "${HOME}/.config/smart-assistant/kiosk.env" <<CONFIG
 # Wall display settings – edit and reboot to apply.
 DASHBOARD_URL="${DASHBOARD_URL}"
 CONFIG
+
+echo "→ Adding the Smart Assistant icon (desktop and menu)"
+mkdir -p "${HOME}/.local/share/applications"
+curl -fsSL -o "${HOME}/.config/smart-assistant/icon.png" "${APP_URL}/icons/icon-192.png" || true
+cat > "${HOME}/.local/share/applications/smart-assistant.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Smart Assistant
+Comment=Open the dashboard fullscreen
+Exec=${HOME}/.local/bin/smart-assistant-kiosk
+Icon=${HOME}/.config/smart-assistant/icon.png
+Terminal=false
+Categories=Network;
+DESKTOP
+DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "${HOME}/Desktop")"
+mkdir -p "$DESKTOP_DIR"
+cp "${HOME}/.local/share/applications/smart-assistant.desktop" "${DESKTOP_DIR}/smart-assistant.desktop"
+chmod +x "${DESKTOP_DIR}/smart-assistant.desktop"
+# The desktop opens it with one tap instead of asking what to do with it.
+gio set "${DESKTOP_DIR}/smart-assistant.desktop" metadata::trusted true 2>/dev/null || true
+LIBFM="${HOME}/.config/libfm/libfm.conf"
+if [ -f "$LIBFM" ] && ! grep -q "^quick_exec=1" "$LIBFM"; then
+  if grep -q "^quick_exec=" "$LIBFM"; then sed -i 's/^quick_exec=.*/quick_exec=1/' "$LIBFM"
+  elif grep -q "^\[config\]" "$LIBFM"; then sed -i '/^\[config\]/a quick_exec=1' "$LIBFM"
+  fi
+elif [ ! -f "$LIBFM" ]; then
+  mkdir -p "$(dirname "$LIBFM")"
+  printf '[config]\nquick_exec=1\n' > "$LIBFM"
+fi
 
 AUTOSTART="${HOME}/.config/labwc/autostart"
 touch "$AUTOSTART"
@@ -107,4 +146,5 @@ echo
 echo "✓ Done. Reboot with: sudo reboot"
 echo "  The dashboard then opens fullscreen. Sign in once with your e-mail code"
 echo "  (the built-in on-screen keyboard appears automatically) – it stays signed in."
-echo "  Exit kiosk mode: plug in a keyboard and press Alt+F4, or connect via SSH."
+echo "  Exit kiosk mode: plug in a keyboard and press Alt+F4 (it stays closed), or connect"
+echo "  via SSH. Back to the dashboard: tap the Smart Assistant icon on the desktop."
