@@ -284,8 +284,9 @@ schaltet die App auf diesem Gerät dauerhaft in den **Wandmodus**:
 Feinjustieren am Pi unter **Settings → This device**: Textgröße (z. B. 110–120 % bei 20 Zoll),
 Nachtmodus „At night/Always/Off" und Verzögerung.
 
-Kiosk verlassen: Tastatur anstecken und **Alt+F4** – das Dashboard bleibt dann zu (nur nach einem Absturz
-startet es von selbst neu), oder per SSH arbeiten. Zurück ins Dashboard: das Icon **Smart Assistant** auf dem
+Kiosk verlassen: **Settings → This device → Exit to desktop** (per Touch) oder Tastatur anstecken und
+**Alt+F4** – das Dashboard bleibt dann zu (nur nach einem Absturz startet es von selbst neu), oder per SSH
+arbeiten. Zurück ins Dashboard: das Icon **Smart Assistant** auf dem
 Desktop (oder im Menü) antippen. URL ändern: Skript erneut ausführen oder
 `~/.config/smart-assistant/kiosk.env` bearbeiten und neu starten.
 

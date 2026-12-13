@@ -251,6 +251,19 @@ export function SettingsView() {
                     options={[1, 2, 5, 10, 30].map((v) => ({ value: v, label: `${v} min` }))}
                   />
                 </Row>
+                <Row
+                  label="Exit to desktop"
+                  hint="Closes the dashboard – the Smart Assistant icon on the desktop opens it again"
+                >
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    // Handled on the Raspberry Pi by the helper from public/kiosk/setup.sh.
+                    onClick={() => window.location.assign("smartassistant://exit")}
+                  >
+                    <LogOut /> Exit
+                  </Button>
+                </Row>
               </>
             )}
           </Section>

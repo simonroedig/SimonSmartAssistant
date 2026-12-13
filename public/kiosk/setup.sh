@@ -11,8 +11,8 @@
 #   3. disables screen blanking
 #   4. starts the dashboard fullscreen after login (labwc autostart) and
 #      restarts the browser automatically if it ever crashes
-#   5. closed on purpose (Alt+F4) it stays closed – a "Smart Assistant" icon on
-#      the desktop and in the menu starts it again
+#   5. closed on purpose (Alt+F4, or Settings → Exit to desktop) it stays closed –
+#      a "Smart Assistant" icon on the desktop and in the menu starts it again
 # Run it again at any time to change the URL.
 set -euo pipefail
 
@@ -43,7 +43,8 @@ cat > "${HOME}/.local/bin/smart-assistant-kiosk" <<'LAUNCHER'
 #!/usr/bin/env bash
 # Smart Assistant wall display launcher (started by ~/.config/labwc/autostart).
 # Keeps Chromium running fullscreen and restarts it if it ever crashes. Closed on
-# purpose (Alt+F4) it stays closed – the "Smart Assistant" icon starts it again.
+# purpose (Alt+F4, or Settings → Exit to desktop) it stays closed – the
+# "Smart Assistant" icon starts it again. Started with --boot by the autostart.
 set -u
 
 # Only once at a time (the icon tapped while it already runs does nothing).
@@ -57,6 +58,9 @@ CONFIG="${HOME}/.config/smart-assistant/kiosk.env"
 URL="${DASHBOARD_URL:?Set DASHBOARD_URL in ~/.config/smart-assistant/kiosk.env}"
 PROFILE="${HOME}/.config/smart-assistant/chromium"
 mkdir -p "$PROFILE"
+# Set by smart-assistant-exit (Settings → Exit to desktop): closed on purpose.
+CLOSED="${XDG_RUNTIME_DIR:-/tmp}/smart-assistant-closed"
+rm -f "$CLOSED"
 
 BROWSER="$(command -v chromium || command -v chromium-browser || true)"
 if [ -z "$BROWSER" ]; then
@@ -70,6 +74,9 @@ for _ in $(seq 1 60); do
   if curl -fsS -o /dev/null --max-time 3 "${BASE%/}/login"; then break; fi
   sleep 2
 done
+# Right after boot the display isn't always ready: Chromium started too early can hang
+# on a grey screen. Give it a moment.
+[ "${1:-}" = "--boot" ] && sleep 8
 
 while true; do
   # Never show the "Chromium didn't shut down correctly" bar.
@@ -94,13 +101,25 @@ while true; do
     "$URL" 9>&-
   STATUS=$?
 
-  # Closed on purpose (Alt+F4 exits cleanly): back to the desktop, no restart.
-  [ "$STATUS" -eq 0 ] && break
+  # Closed on purpose (Alt+F4 exits cleanly, or the Exit button): back to the desktop.
+  if [ "$STATUS" -eq 0 ] || [ -f "$CLOSED" ]; then
+    rm -f "$CLOSED"
+    break
+  fi
   # Crashed – wait a moment and start it again.
   sleep 5
 done
 LAUNCHER
 chmod +x "${HOME}/.local/bin/smart-assistant-kiosk"
+
+cat > "${HOME}/.local/bin/smart-assistant-exit" <<'EXIT'
+#!/usr/bin/env bash
+# Closes the wall display's dashboard on purpose (Settings → Exit to desktop opens
+# smartassistant://exit, which runs this): no restart, back to the desktop.
+touch "${XDG_RUNTIME_DIR:-/tmp}/smart-assistant-closed"
+pkill -o -TERM -f -- "--user-data-dir=${HOME}/.config/smart-assistant/chromium" || true
+EXIT
+chmod +x "${HOME}/.local/bin/smart-assistant-exit"
 
 cat > "${HOME}/.config/smart-assistant/kiosk.env" <<CONFIG
 # Wall display settings – edit and reboot to apply.
@@ -120,6 +139,24 @@ Icon=${HOME}/.config/smart-assistant/icon.png
 Terminal=false
 Categories=Network;
 DESKTOP
+# smartassistant://exit runs the exit helper …
+cat > "${HOME}/.local/share/applications/smart-assistant-exit.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Smart Assistant – exit
+Exec=${HOME}/.local/bin/smart-assistant-exit %u
+NoDisplay=true
+Terminal=false
+MimeType=x-scheme-handler/smartassistant;
+DESKTOP
+update-desktop-database "${HOME}/.local/share/applications" 2>/dev/null || true
+xdg-mime default smart-assistant-exit.desktop x-scheme-handler/smartassistant 2>/dev/null || true
+# … and Chromium opens it from the dashboard without asking first.
+for POLICIES in /etc/chromium/policies/managed /etc/chromium-browser/policies/managed; do
+  sudo mkdir -p "$POLICIES"
+  printf '{ "AutoLaunchProtocolsFromOrigins": [{ "protocol": "smartassistant", "allowed_origins": ["%s"] }] }\n' \
+    "$APP_URL" | sudo tee "${POLICIES}/smart-assistant.json" >/dev/null
+done
 DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || echo "${HOME}/Desktop")"
 mkdir -p "$DESKTOP_DIR"
 cp "${HOME}/.local/share/applications/smart-assistant.desktop" "${DESKTOP_DIR}/smart-assistant.desktop"
@@ -138,13 +175,15 @@ fi
 
 AUTOSTART="${HOME}/.config/labwc/autostart"
 touch "$AUTOSTART"
+# Started with --boot (a moment's wait for the display); older setups get it added.
+sed -i 's|smart-assistant-kiosk &$|smart-assistant-kiosk --boot \&|' "$AUTOSTART"
 if ! grep -q "smart-assistant-kiosk" "$AUTOSTART"; then
-  echo "${HOME}/.local/bin/smart-assistant-kiosk &" >> "$AUTOSTART"
+  echo "${HOME}/.local/bin/smart-assistant-kiosk --boot &" >> "$AUTOSTART"
 fi
 
 echo
 echo "✓ Done. Reboot with: sudo reboot"
 echo "  The dashboard then opens fullscreen. Sign in once with your e-mail code"
 echo "  (the built-in on-screen keyboard appears automatically) – it stays signed in."
-echo "  Exit kiosk mode: plug in a keyboard and press Alt+F4 (it stays closed), or connect"
-echo "  via SSH. Back to the dashboard: tap the Smart Assistant icon on the desktop."
+echo "  Exit kiosk mode: Settings → Exit to desktop, or Alt+F4 on a keyboard (it stays"
+echo "  closed). Back to the dashboard: tap the Smart Assistant icon on the desktop."
