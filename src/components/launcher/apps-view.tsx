@@ -190,49 +190,10 @@ function Fold({ open, children }: { open: boolean; children: React.ReactNode }) 
   );
 }
 
-/** The icon's own colour (its average), to tint the AI's tile with – null until known. */
-function useIconTint(src: string | undefined): { color: string; light: boolean } | null {
-  const [tint, setTint] = useState<{ src: string; color: string; light: boolean } | null>(null);
-  useEffect(() => {
-    if (!src) return;
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 16;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, 16, 16);
-      const data = ctx.getImageData(0, 0, 16, 16).data;
-      let r = 0,
-        g = 0,
-        b = 0,
-        n = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        // Only what's visible, and not near-white or near-black (the glyph, the edge).
-        const [pr, pg, pb, pa] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
-        const max = Math.max(pr, pg, pb);
-        const min = Math.min(pr, pg, pb);
-        if (pa < 200 || max - min < 24) continue;
-        r += pr;
-        g += pg;
-        b += pb;
-        n++;
-      }
-      if (n === 0) return;
-      [r, g, b] = [r / n, g / n, b / n].map(Math.round);
-      // Light text on darker colours (Claude's orange), dark text on light ones.
-      const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.65;
-      setTint({ src, color: `rgb(${r} ${g} ${b})`, light });
-    };
-    img.src = src;
-  }, [src]);
-  return tint && tint.src === src ? { color: tint.color, light: tint.light } : null;
-}
-
 /**
- * By the thumb, above the recent apps (Settings → Apps page): the main AI as a big tile –
- * all in its icon's colour, like a widget (not a highlight: no frame) – and the apps for work beside it, all in view: up to four in
- * a row, more in two rows (or one row to scroll through).
+ * By the thumb, above the recent apps (Settings → Apps page): the main AI as a big tile – a
+ * plain box like the work apps' (no colour: it isn't a highlight) – and the apps for work
+ * beside it, all in view: up to four in a row, more in two rows (or one row to scroll through).
  */
 function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void }) {
   const { prefs } = useAppsPage();
@@ -245,7 +206,6 @@ function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void 
   const aiId = prefs.showAi ? aiPackage(prefs, installed) : null;
   const ai = aiId ? byPackage.get(aiId) : undefined;
   const work = prefs.showWork ? workPackages(prefs, installed).flatMap((p) => byPackage.get(p) ?? []) : [];
-  const tint = useIconTint(ai?.icon);
   const longPress = useLongPress(() => ai && void launcher.showInfo(ai), 550);
   if (!ai && work.length === 0) return null;
 
@@ -263,10 +223,8 @@ function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void 
         onOpen();
         void launcher.open(ai);
       }}
-      style={tint ? { background: tint.color, color: tint.light ? "#fff" : "#111" } : undefined}
       className={cn(
-        "flex shrink-0 items-center rounded-2xl transition-transform select-none [-webkit-touch-callout:none] active:scale-95",
-        !tint && "well",
+        "flex shrink-0 items-center rounded-2xl transition-transform select-none well [-webkit-touch-callout:none] active:scale-95",
         work.length === 0
           ? "h-16 w-full gap-3 px-3 text-left"
           : cn("w-[5.5rem] flex-col justify-center", tall ? "gap-1.5 px-2 py-2" : "gap-1 px-1 py-1.5"),
@@ -278,9 +236,7 @@ function PinnedApps({ apps, onOpen }: { apps: LauncherApp[]; onOpen: () => void 
         <span className={cn("block truncate font-semibold", tall || work.length === 0 ? "text-sm" : "text-[0.72rem]")}>
           {ai.label}
         </span>
-        {(tall || work.length === 0) && (
-          <span className={cn("block truncate text-[0.7rem]", tint ? "opacity-80" : "text-muted")}>Ask anything</span>
-        )}
+        {(tall || work.length === 0) && <span className="block truncate text-[0.7rem] text-muted">Ask anything</span>}
       </span>
     </button>
   );
