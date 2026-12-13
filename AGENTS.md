@@ -69,6 +69,11 @@ Learned over many rounds – following these saves going back and forth.
   the user hints at more to come (like note templates).
 - **Flow:** one commit per feature; run the checks above before pushing; push to the working branch and to
   `main` (migrations deploy from `main`); CI must end green.
+- **Small changes ship fast:** for a small tweak (colour, spacing, text, one component) run only lint, typecheck
+  and the affected tests, then push – CI runs the rest; if it turns red, fix it right away. Features, data and
+  schema changes still get all the checks. Vercel deploys `main` on push (1–3 min); the phone picks up the new
+  version on the next navigation that asks the server (a section not opened in the last 10 min, see
+  `staleTimes`) – no polling for updates on purpose.
 - **Usage is limited:** keep sessions lean – no long CI polling, small screenshots and log excerpts.
 
 # Local setup in a cloud container (learnings)
